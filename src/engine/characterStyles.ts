@@ -43,10 +43,11 @@ export function drawElfBoot(
   bootColor: string,
   shade: boolean,
   hipDrop = 0,
-  kneeForward = 0
+  kneeForward = 0,
+  hasSkates = false
 ) {
   const footX = hipX + stride;
-  const footY = -lift;
+  const footY = -lift - (hasSkates ? 2.6 : 0);
   const kneeX = hipX + stride * 0.48 + kneeForward;
   const kneeY = -9 + hipDrop * 0.72 - lift * 0.45;
 
@@ -87,6 +88,55 @@ export function drawElfBoot(
   c.beginPath();
   c.arc(footX + 8.4, footY - 6.2, 0.5, 0, Math.PI * 2);
   c.fill();
+
+  // Realistic contoured ice-skate blade with heel/sole plate, crisscross lacing & toe pick
+  if (hasSkates) {
+    // Crisscross boot laces on instep
+    c.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+    c.lineWidth = 0.55;
+    c.beginPath();
+    c.moveTo(footX + 1.0, footY - 5.2);
+    c.lineTo(footX + 2.8, footY - 4.1);
+    c.moveTo(footX + 2.8, footY - 5.2);
+    c.lineTo(footX + 1.0, footY - 4.1);
+    c.moveTo(footX + 1.4, footY - 3.6);
+    c.lineTo(footX + 3.2, footY - 2.6);
+    c.stroke();
+
+    // Sole plate & twin sleek sculpted chrome stanchions
+    c.fillStyle = shade ? '#6E7F93' : '#8A9EB3';
+    c.fillRect(footX - 3.4, footY - 0.5, 7.6, 1.0);
+    c.strokeStyle = shade ? '#8A9AB0' : '#B7C8DB';
+    c.lineWidth = 1.25;
+    c.beginPath();
+    c.moveTo(footX - 2.4, footY + 0.3);
+    c.lineTo(footX - 2.6, footY + 2.5);
+    c.moveTo(footX + 2.6, footY + 0.3);
+    c.lineTo(footX + 2.9, footY + 2.5);
+    c.stroke();
+
+    // Longer rockered forged steel blade with curved front toe-pick
+    c.strokeStyle = shade ? '#9DB2C8' : '#CFE2F5';
+    c.lineWidth = 1.65;
+    c.lineCap = 'round';
+    c.beginPath();
+    c.moveTo(footX - 6.0, footY + 2.25);
+    c.quadraticCurveTo(footX + 0.4, footY + 2.95, footX + 7.2, footY + 2.35);
+    c.quadraticCurveTo(footX + 9.4, footY + 2.0, footX + 10.1, footY + 0.4);
+    c.stroke();
+
+    // Razor-sharp gleaming edge reflection
+    c.strokeStyle = 'rgba(255, 255, 255, 0.96)';
+    c.lineWidth = 0.72;
+    c.beginPath();
+    c.moveTo(footX - 5.2, footY + 2.05);
+    c.quadraticCurveTo(footX + 0.6, footY + 2.6, footX + 6.8, footY + 2.1);
+    c.stroke();
+    c.fillStyle = '#FFFFFF';
+    c.beginPath();
+    c.arc(footX + 9.7, footY + 0.95, 0.55, 0, Math.PI * 2);
+    c.fill();
+  }
 }
 
 export function drawStyledElfVector(
@@ -103,9 +153,21 @@ export function drawStyledElfVector(
     buildStage?: number; // 0..1 snowman build progress
     pushing?: boolean;
     pushPhase?: number;
+    drilling?: boolean;
+    drillPhase?: number;
+    drillReach?: number; // target horizontal reach in local elf units
+    skates?: boolean;
+    skating?: boolean;
+    skatePose?: 'glide' | 'spin' | 'brake' | 'fall' | 'lace';
+    sledPose?: 'none' | 'seat' | 'pull' | 'leap' | 'rideBack';
+    sledCheer?: boolean;
+    skiing?: boolean;
+    skiPose?: 'stride' | 'tuck' | 'jump' | 'brake';
+    polePhase?: number;
     crouch?: number; // 0..1 hip squat & knee flexion
     lean?: number; // 0..1 forward torso lean
-    lookY?: number; // 0..1 downward gaze
+    lookY?: number; // -1 upward .. 1 downward gaze
+    lookX?: number; // -1 backward .. 1 forward gaze in elf-local space
     holdBall?: number; // 0..1 snowball size in hands
     snowHands?: number; // 0..1 snow clinging to mittens
     blink?: number; // 0 open .. 1 closed
@@ -126,9 +188,21 @@ export function drawStyledElfVector(
     buildStage = 0,
     pushing = false,
     pushPhase = 0,
+    drilling = false,
+    drillPhase = 0,
+    drillReach = 15,
+    skates = false,
+    skating = false,
+    skatePose = 'glide',
+    sledPose = 'none',
+    sledCheer = false,
+    skiing = false,
+    skiPose = 'stride',
+    polePhase = 0,
     crouch = 0,
     lean = 0,
     lookY = 0,
+    lookX,
     holdBall = 0,
     snowHands = 0,
     blink = 0,
@@ -137,45 +211,219 @@ export function drawStyledElfVector(
     t = 0,
   } = opts;
 
-  const bobY = running ? Math.abs(Math.sin(stridePhase)) * 2.4 : pushing ? Math.abs(Math.sin(stridePhase)) * 1.4 : 0;
-  const pomBounce = (running ? Math.sin(stridePhase * 2 - 0.8) * 2.4 : Math.sin(t * 2.5) * 0.6) + lean * 1.8;
-  const scarfFlutter = running ? 1 : pushing ? 0.5 : 0.25;
-  const hipDrop = crouch * 9.5;
-  const kneeForward = crouch * 6.8;
+  const isSeatedSled = sledPose === 'seat' || sledPose === 'rideBack';
+  const isPullingSled = sledPose === 'pull';
+  const isLeapingSled = sledPose === 'leap';
+  const isSkiStride = skiing && skiPose === 'stride';
+  const isSkiTuck = skiing && skiPose === 'tuck';
+  const isSkiJump = skiing && skiPose === 'jump';
+  const isSkiBrake = skiing && skiPose === 'brake';
+  const isSkateGlide = skating && skatePose === 'glide';
+  const isSkateSpin = skating && skatePose === 'spin';
+  const isSkateBrake = skating && skatePose === 'brake';
+  const isSkateFall = skating && skatePose === 'fall';
+  const skateStroke = isSkateGlide ? Math.sin(stridePhase) : 0;
+  const skatePushWave = isSkateGlide ? Math.max(0, -Math.cos(stridePhase)) : 0;
+  const bobY = isSeatedSled
+    ? 0
+    : isSkiTuck
+      ? Math.sin(t * 22) * 0.4
+      : isSkiStride
+        ? Math.abs(Math.sin(polePhase)) * 1.15
+        : isSkateGlide
+          ? Math.abs(skateStroke) * 1.1 + skatePushWave * 0.9
+          : isSkateSpin
+            ? 1.9 + Math.sin(t * 14) * 0.4
+            : running
+              ? Math.abs(Math.sin(stridePhase)) * 2.4
+              : pushing
+                ? Math.abs(Math.sin(stridePhase)) * 1.4
+                : 0;
+  const pomBounce =
+    (isSkiTuck || isSeatedSled
+      ? Math.sin(t * 15 + stridePhase) * 2.9
+      : isSkiStride || isPullingSled || isSkateGlide || running
+        ? Math.sin(stridePhase * 2 - 0.8) * 2.8
+        : isSkateSpin
+          ? 4.2
+          : Math.sin(t * 2.5) * 0.6) +
+    lean * 2.0;
+  const scarfFlutter = isSkiTuck
+    ? 2.2
+    : isSeatedSled || isSkiJump || isSkateSpin
+      ? 1.85
+      : isSkiStride || isPullingSled || isSkateGlide
+        ? 1.55
+        : running
+          ? 1
+          : pushing
+            ? 0.5
+            : 0.25;
+  const hipDrop = isSeatedSled ? 10.6 : crouch * 9.8;
+  const kneeForward = isSeatedSled ? 8.2 : crouch * 7.6;
   const torsoPivotY = -13 + hipDrop;
-  const bodyPitch = pushing ? 0.16 + Math.sin(pushPhase) * 0.03 : lean * 0.48;
+  const bodyPitch = isSeatedSled
+    ? (sledCheer ? -0.18 : sledPose === 'rideBack' ? 0.14 : -0.06) + Math.sin(t * 9 + stridePhase) * 0.03
+    : isLeapingSled
+      ? 0.28
+      : isSkiTuck
+        ? 0.72
+        : isSkiBrake
+          ? -0.22
+          : isSkiJump
+            ? 0.16
+            : isSkiStride
+              ? 0.34 + Math.sin(polePhase) * 0.09
+              : isSkateBrake
+                ? -0.34
+                : isSkateFall
+                  ? -0.68
+                  : isSkateGlide
+                    ? lean * 0.56 + skateStroke * 0.055
+                    : pushing
+                      ? 0.16 + Math.sin(pushPhase) * 0.03
+                      : lean * 0.48;
 
   c.save();
   c.translate(0, -bobY);
 
-  // Far leg + front leg anchored to ground while hips squat down and knees flex forward
-  const strideBack = running
-    ? Math.sin(stridePhase + Math.PI) * 7.2
-    : pushing
-      ? Math.sin(stridePhase + Math.PI) * 4.8 - 3.0
-      : crouch > 0.05
-        ? -3.2 - crouch * 2.0
-        : -3;
-  const liftBack = running
-    ? Math.max(0, Math.cos(stridePhase + Math.PI)) * 4.5
-    : pushing
-      ? Math.max(0, Math.cos(stridePhase + Math.PI)) * 2.2
-      : 0;
-  drawElfBoot(c, -2.5, strideBack, liftBack, spec.boots, true, hipDrop, kneeForward);
+  // Far leg + front leg anchored to ground (or tucked seated / astride skis!)
+  const drawSkiBlade = (footX: number, footY: number, tilt: number, shade: boolean) => {
+    c.save();
+    c.translate(footX, footY);
+    c.rotate(tilt);
+    // Wooden ski body with curved upturned alpine tip
+    c.strokeStyle = shade ? '#7C2D12' : '#B91C1C';
+    c.lineWidth = 2.6;
+    c.lineCap = 'round';
+    c.lineJoin = 'round';
+    c.beginPath();
+    c.moveTo(-14.5, 1.0);
+    c.lineTo(10.5, 1.0);
+    c.quadraticCurveTo(16.0, 0.8, 19.2, -4.4);
+    c.stroke();
+    // Crisp light wood/stripe accent along ski edge
+    c.strokeStyle = shade ? '#FDE68A' : '#FEF3C7';
+    c.lineWidth = 0.85;
+    c.beginPath();
+    c.moveTo(-12.5, 0.35);
+    c.lineTo(10.0, 0.35);
+    c.quadraticCurveTo(14.8, 0.2, 17.5, -3.5);
+    c.stroke();
+    // Steel binding clip directly under the boot
+    c.fillStyle = shade ? '#64748B' : '#CBD5E1';
+    c.fillRect(-3.8, -1.6, 8.2, 2.2);
+    c.restore();
+  };
 
-  const strideFront = running
-    ? Math.sin(stridePhase) * 7.2
-    : pushing
-      ? Math.sin(stridePhase) * 4.8 + 1.5
-      : crouch > 0.05
-        ? 3.0 + crouch * 1.5
-        : 3.2;
-  const liftFront = running
-    ? Math.max(0, Math.cos(stridePhase)) * 4.5
-    : pushing
-      ? Math.max(0, Math.cos(stridePhase)) * 2.2
-      : 0;
-  drawElfBoot(c, 2.5, strideFront, liftFront, spec.boots, false, hipDrop, kneeForward);
+  if (isSeatedSled) {
+    // Back leg bent forward resting flat on wooden sled slats
+    c.strokeStyle = '#1B2430';
+    c.lineWidth = 4.2;
+    c.lineCap = 'round';
+    c.lineJoin = 'round';
+    c.beginPath();
+    c.moveTo(-1.5, -15 + hipDrop);
+    c.lineTo(7.5, -11.8 + hipDrop * 0.72);
+    c.lineTo(12.2, -5.0);
+    c.stroke();
+    c.fillStyle = spec.boots;
+    c.beginPath();
+    c.roundRect(10.2, -7.8, 6.8, 5.2, 2.2);
+    c.fill();
+    c.fillStyle = '#F4F8FF';
+    c.beginPath();
+    c.arc(10.6, -5.4, 1.8, 0, Math.PI * 2);
+    c.fill();
+    // Front leg slightly ahead
+    c.strokeStyle = '#253342';
+    c.lineWidth = 4.2;
+    c.beginPath();
+    c.moveTo(1.5, -15 + hipDrop);
+    c.lineTo(9.8, -11.2 + hipDrop * 0.72);
+    c.lineTo(14.8, -4.6);
+    c.stroke();
+    c.fillStyle = spec.boots;
+    c.beginPath();
+    c.roundRect(12.6, -7.4, 7.2, 5.4, 2.2);
+    c.fill();
+    c.fillStyle = '#FFD166';
+    c.beginPath();
+    c.arc(19.6, -6.2, 1.4, 0, Math.PI * 2);
+    c.fill();
+  } else if (skiing) {
+    const skiSlideBack = isSkiStride ? Math.sin(polePhase + Math.PI) * 5.2 - 1.5 : isSkiBrake ? 3.8 : -2.6;
+    const skiSlideFront = isSkiStride ? Math.sin(polePhase) * 5.2 + 2.2 : isSkiBrake ? -0.6 : 2.6;
+    const skiLiftBack = isSkiJump ? 3.0 : 0;
+    const skiLiftFront = isSkiJump ? 4.2 : 0;
+    const skiTilt = isSkiJump ? -0.24 : isSkiBrake ? 0.10 : 0;
+    drawSkiBlade(-2.2 + skiSlideBack, -skiLiftBack - 0.5, skiTilt, true);
+    drawElfBoot(c, -2.2, skiSlideBack, skiLiftBack + 0.6, spec.boots, true, hipDrop, kneeForward, false);
+    drawSkiBlade(2.2 + skiSlideFront, -skiLiftFront - 0.5, isSkiBrake ? -0.06 : skiTilt, false);
+    drawElfBoot(c, 2.2, skiSlideFront, skiLiftFront + 0.6, spec.boots, false, hipDrop, kneeForward, false);
+  } else {
+    const strideBack = isLeapingSled
+      ? -6.5
+      : isSkateGlide
+        ? Math.sin(stridePhase + Math.PI) * 9.8 - 3.1
+        : isSkateSpin
+          ? -1.8
+          : isSkateBrake
+            ? 5.6
+            : isSkateFall
+              ? 8.0
+              : running || isPullingSled
+                ? Math.sin(stridePhase + Math.PI) * 7.8
+                : pushing
+                  ? Math.sin(stridePhase + Math.PI) * 4.8 - 3.0
+                  : crouch > 0.05
+                    ? -3.2 - crouch * 2.0
+                    : -3;
+    const liftBack = isLeapingSled
+      ? 6.2
+      : isSkateGlide
+        ? Math.max(0, Math.cos(stridePhase + Math.PI)) * 6.0
+        : isSkateSpin
+          ? 5.4
+          : isSkateFall
+            ? 3.8
+            : running || isPullingSled
+              ? Math.max(0, Math.cos(stridePhase + Math.PI)) * 4.8
+              : pushing
+                ? Math.max(0, Math.cos(stridePhase + Math.PI)) * 2.2
+                : 0;
+    drawElfBoot(c, -2.5, strideBack, liftBack, spec.boots, true, hipDrop, kneeForward, skates);
+
+    const strideFront = isLeapingSled
+      ? 6.8
+      : isSkateGlide
+        ? skateStroke * 8.6 + 2.4
+        : isSkateSpin
+          ? 0.8
+          : isSkateBrake
+            ? 1.4
+            : isSkateFall
+              ? 4.6
+              : running || isPullingSled
+                ? Math.sin(stridePhase) * 7.8
+                : pushing
+                  ? Math.sin(stridePhase) * 4.8 + 1.5
+                  : crouch > 0.05
+                    ? 3.0 + crouch * 1.5
+                    : 3.2;
+    const liftFront = isLeapingSled
+      ? 4.8
+      : isSkateGlide
+        ? Math.max(0, Math.cos(stridePhase)) * 1.9
+        : isSkateFall
+          ? 1.8
+          : running || isPullingSled
+            ? Math.max(0, Math.cos(stridePhase)) * 4.8
+            : pushing
+              ? Math.max(0, Math.cos(stridePhase)) * 2.2
+              : 0;
+    drawElfBoot(c, 2.5, strideFront, liftFront, spec.boots, false, hipDrop, kneeForward, skates);
+  }
 
   // Rotate & drop upper torso/head/arms around the hip pivot so leaning/crouching looks natural
   c.save();
@@ -226,15 +474,107 @@ export function drawStyledElfVector(
   let backArmAng = -0.15;
   let backArmLenX = 5;
   let backArmLenY = 8.5;
-  if (running) {
+  if (isSeatedSled) {
+    if (sledCheer) {
+      backArmAng = -2.55 + Math.sin(t * 16) * 0.16;
+      backArmLenX = 5.8;
+      backArmLenY = 7.4;
+    } else if (sledPose === 'rideBack') {
+      // Holding forward onto the passenger's shoulders / rails
+      backArmAng = -0.82;
+      backArmLenX = 8.4;
+      backArmLenY = 3.8;
+    } else {
+      // Gripping front sled side rails tightly
+      backArmAng = -0.45;
+      backArmLenX = 7.6;
+      backArmLenY = 6.2;
+    }
+  } else if (isPullingSled) {
+    // Reaching backward firmly holding the taut sled rope!
+    backArmAng = 1.05 + Math.sin(stridePhase) * 0.12;
+    backArmLenX = 5.6;
+    backArmLenY = 7.8;
+  } else if (isLeapingSled) {
+    backArmAng = -2.05;
+    backArmLenX = 7.0;
+    backArmLenY = 6.8;
+  } else if (skiing) {
+    if (isSkiTuck) {
+      backArmAng = 0.78;
+      backArmLenX = 5.5;
+      backArmLenY = 6.8;
+    } else if (isSkiJump) {
+      backArmAng = -1.68 + Math.sin(t * 12) * 0.1;
+      backArmLenX = 8.2;
+      backArmLenY = 3.2;
+    } else if (isSkiBrake) {
+      backArmAng = -1.05;
+      backArmLenX = 8.6;
+      backArmLenY = 3.0;
+    } else {
+      // Alternating pole-plant swing
+      backArmAng = 0.25 + Math.sin(polePhase + Math.PI) * 0.78;
+      backArmLenX = 6.8;
+      backArmLenY = 7.0;
+    }
+  } else if (isSkateSpin) {
+    // Graceful tucked figure-skater spin arms overhead
+    backArmAng = -2.65 + Math.sin(t * 16) * 0.08;
+    backArmLenX = 5.2;
+    backArmLenY = 6.2;
+  } else if (isSkateBrake) {
+    backArmAng = -1.15;
+    backArmLenX = 9.0;
+    backArmLenY = 2.4;
+  } else if (isSkateFall) {
+    backArmAng = -1.75 + Math.sin(t * 22) * 0.58;
+    backArmLenX = 8.0;
+    backArmLenY = 4.6;
+  } else if (isSkateGlide) {
+    backArmAng = -0.35 + Math.sin(stridePhase) * 0.68;
+    backArmLenX = 7.4;
+    backArmLenY = 5.8;
+  } else if (running) {
     backArmAng = Math.sin(stridePhase) * 0.55;
+  } else if (drilling) {
+    // Both arms stretched straight forward gripping the spinning ice auger T-crank!
+    const crankX = Math.cos(drillPhase) * 2.6;
+    const crankY = Math.sin(drillPhase) * 1.1;
+    const reach = Math.max(11.5, Math.min(24, drillReach));
+    backArmAng = 0.04 + Math.sin(drillPhase) * 0.06;
+    backArmLenX = reach - crankX;
+    backArmLenY = 4.2 + crankY;
   } else if (pushing) {
     backArmAng = -1.05 + Math.sin(pushPhase) * 0.14;
   } else if (rolling) {
-    const reachLift = buildStage < 0.42 ? 0.15 : buildStage < 0.76 ? -0.25 : -0.78;
-    backArmAng = -0.72 + reachLift + Math.sin(rollPhase) * 0.28;
-    backArmLenX = 7.5;
-    backArmLenY = 5.5;
+    if (buildStage < 0.30) {
+      // Low pushing hands rolling the growing base snowball
+      backArmAng = -0.58 + Math.sin(rollPhase) * 0.24;
+      backArmLenX = 8.4;
+      backArmLenY = 6.0;
+    } else if (buildStage < 0.54) {
+      // Lifting torso ball, then brisk smoothing pats
+      const pat = buildStage > 0.44 ? Math.sin(rollPhase * 2.4) * 0.32 : 0;
+      backArmAng = -1.05 + pat + Math.sin(rollPhase) * 0.14;
+      backArmLenX = 7.8;
+      backArmLenY = 4.6;
+    } else if (buildStage < 0.72) {
+      // Reaching up to place the head snowball
+      backArmAng = -1.62 + Math.sin(rollPhase * 0.9) * 0.12;
+      backArmLenX = 6.8;
+      backArmLenY = 4.0;
+    } else if (buildStage < 0.88) {
+      // Delicate forward taps placing twig arms, carrot, scarf & hat
+      backArmAng = -1.32 + Math.sin(rollPhase * 2.0) * 0.22;
+      backArmLenX = 7.8;
+      backArmLenY = 3.6;
+    } else {
+      // Joyful cheer arms raised high overhead!
+      backArmAng = -2.62 + Math.sin(t * 16) * 0.18;
+      backArmLenX = 5.4;
+      backArmLenY = 6.6;
+    }
   } else if (throwing) {
     if (throwProg < 0.36) {
       // Reaching down into the snow with both hands
@@ -279,8 +619,28 @@ export function drawStyledElfVector(
     c.arc(backArmLenX * 1.12, backArmLenY * 1.08, 1.4, 0, Math.PI * 2);
     c.fill();
   }
+  // Ski pole in back hand (drawn behind torso)
+  if (skiing) {
+    const poleAng = isSkiTuck ? 1.18 : isSkiJump ? 0.55 : isSkiBrake ? 0.85 : 0.42 + Math.sin(polePhase + Math.PI) * 0.25;
+    c.save();
+    c.translate(backArmLenX * 1.06, backArmLenY * 1.06);
+    c.rotate(-backArmAng - bodyPitch + poleAng);
+    c.strokeStyle = '#334155';
+    c.lineWidth = 1.25;
+    c.lineCap = 'round';
+    c.beginPath();
+    c.moveTo(0, -1.5);
+    c.lineTo(-19, 14);
+    c.stroke();
+    // Little round snow basket near tip
+    c.fillStyle = '#0F172A';
+    c.beginPath();
+    c.ellipse(-16.2, 11.9, 2.4, 1.0, -0.62, 0, Math.PI * 2);
+    c.fill();
+    c.restore();
+  }
   // Handheld miniature golden lantern at night when walking
-  if (nightF > 0.45 && !throwing && !rolling && !pushing) {
+  if (nightF > 0.45 && !throwing && !rolling && !pushing && !drilling && !skating && !skiing && sledPose === 'none') {
     c.translate(6.2, 10.5);
     c.rotate(-backArmAng - bodyPitch);
     c.fillStyle = 'rgba(255, 206, 95, 0.32)';
@@ -475,6 +835,17 @@ export function drawStyledElfVector(
   c.fill();
 
   // Expressive eyes with white highlight glint + periodic blink
+  const hasGazeX = lookX !== undefined;
+  const rawGazeX = hasGazeX ? lookX * 0.62 : 0.2 + lookY * 0.2;
+  const rawGazeY = hasGazeX ? lookY * 0.62 : lookY * 0.55;
+  const gazeMag = Math.hypot(rawGazeX, rawGazeY);
+  const clampScale = hasGazeX && gazeMag > 0.6 ? 0.6 / gazeMag : 1;
+  const pOx = rawGazeX * clampScale;
+  const pOy = rawGazeY * clampScale;
+  const glintOx = hasGazeX ? pOx * 0.72 + 0.14 : 0.55;
+  const glintOy = hasGazeX ? pOy * 0.72 - 0.18 : -0.4 + lookY * 0.35;
+  const browShift = hasGazeX ? Math.max(-1.05, Math.min(0.45, lookY * 0.85)) : 0;
+
   for (const ex of [-2.4, 2.8]) {
     if (blink > 0.5) {
       c.strokeStyle = '#252A31';
@@ -489,11 +860,11 @@ export function drawStyledElfVector(
       c.fill();
       c.fillStyle = '#1E242E';
       c.beginPath();
-      c.arc(ex + 0.2 + lookY * 0.2, -43.1 + lookY * 0.55, 1.05, 0, Math.PI * 2);
+      c.arc(ex + pOx, -43.1 + pOy, 1.05, 0, Math.PI * 2);
       c.fill();
       c.fillStyle = '#FFFFFF';
       c.beginPath();
-      c.arc(ex + 0.55, -43.5 + lookY * 0.35, 0.45, 0, Math.PI * 2);
+      c.arc(ex + glintOx, -43.1 + glintOy, 0.45, 0, Math.PI * 2);
       c.fill();
     }
   }
@@ -503,10 +874,10 @@ export function drawStyledElfVector(
   c.lineWidth = 1.05;
   c.lineCap = 'round';
   c.beginPath();
-  c.moveTo(-4.0, -45.2);
-  c.quadraticCurveTo(-2.4, -46.0, -1.1, -45.1);
-  c.moveTo(1.3, -45.1);
-  c.quadraticCurveTo(2.8, -46.1, 4.3, -45.0);
+  c.moveTo(-4.0, -45.2 + browShift);
+  c.quadraticCurveTo(-2.4, -46.0 + browShift, -1.1, -45.1 + browShift);
+  c.moveTo(1.3, -45.1 + browShift);
+  c.quadraticCurveTo(2.8, -46.1 + browShift, 4.3, -45.0 + browShift);
   c.stroke();
 
   // Cute rosy nose
@@ -567,6 +938,16 @@ export function drawStyledElfVector(
       mx = 8.5;
       my = 2.0;
     }
+  } else if (drilling) {
+    // Front arm stretched straight forward gripping the opposite end of the auger crank!
+    const crankX = Math.cos(drillPhase) * 2.6;
+    const crankY = Math.sin(drillPhase) * 1.1;
+    const reach = Math.max(11.5, Math.min(24, drillReach));
+    frontArmX = 4.5;
+    frontArmY = -29;
+    frontArmAng = 0.06 - Math.sin(drillPhase) * 0.06;
+    mx = reach + crankX;
+    my = 4.4 - crankY;
   } else if (pushing) {
     frontArmAng = -0.18 + Math.sin(pushPhase + 0.6) * 0.14;
     frontArmX = 5;
@@ -574,12 +955,120 @@ export function drawStyledElfVector(
     mx = 9.5;
     my = 1.5;
   } else if (rolling) {
-    const reachLift = buildStage < 0.42 ? 0.2 : buildStage < 0.76 ? -0.32 : -0.92;
-    frontArmAng = -0.58 + reachLift + Math.sin(rollPhase + 1.2) * 0.26;
-    frontArmX = 5.5;
-    frontArmY = -28;
-    mx = 9.2;
-    my = 2.2;
+    if (buildStage < 0.30) {
+      frontArmAng = -0.45 + Math.sin(rollPhase + 1.0) * 0.22;
+      frontArmX = 5.6;
+      frontArmY = -28;
+      mx = 9.8;
+      my = 3.0;
+    } else if (buildStage < 0.54) {
+      const pat = buildStage > 0.44 ? -Math.sin(rollPhase * 2.4) * 0.32 : 0;
+      frontArmAng = -0.92 + pat + Math.sin(rollPhase + 1.1) * 0.14;
+      frontArmX = 5.2;
+      frontArmY = -28;
+      mx = 9.2;
+      my = 1.6;
+    } else if (buildStage < 0.72) {
+      frontArmAng = -1.52 + Math.sin(rollPhase * 0.9 + 0.6) * 0.12;
+      frontArmX = 4.6;
+      frontArmY = -29;
+      mx = 7.8;
+      my = 0.8;
+    } else if (buildStage < 0.88) {
+      frontArmAng = -1.24 + Math.cos(rollPhase * 2.0) * 0.22;
+      frontArmX = 4.8;
+      frontArmY = -29;
+      mx = 8.6;
+      my = 1.0;
+    } else {
+      frontArmAng = 2.62 - Math.sin(t * 16) * 0.18;
+      frontArmX = -4.2;
+      frontArmY = -30;
+      mx = -5.4;
+      my = 6.6;
+    }
+  } else if (isSeatedSled) {
+    if (sledCheer) {
+      frontArmX = -4.2;
+      frontArmY = -30;
+      frontArmAng = 2.55 - Math.sin(t * 16) * 0.16;
+      mx = -5.8;
+      my = 7.4;
+    } else if (sledPose === 'rideBack') {
+      frontArmX = 3.5;
+      frontArmY = -28;
+      frontArmAng = -0.78;
+      mx = 8.4;
+      my = 3.6;
+    } else {
+      frontArmX = -3.8;
+      frontArmY = -29;
+      frontArmAng = -0.52;
+      mx = 6.2;
+      my = 6.6;
+    }
+  } else if (isPullingSled) {
+    frontArmX = -4.5;
+    frontArmY = -29;
+    frontArmAng = 0.56 - Math.sin(stridePhase) * 0.1;
+    mx = -6.8;
+    my = 8.4;
+  } else if (isLeapingSled) {
+    frontArmX = -4.2;
+    frontArmY = -30;
+    frontArmAng = -1.95;
+    mx = 6.8;
+    my = -4.6;
+  } else if (skiing) {
+    if (isSkiTuck) {
+      frontArmX = -4.2;
+      frontArmY = -29;
+      frontArmAng = 0.85;
+      mx = -6.6;
+      my = 6.2;
+    } else if (isSkiJump) {
+      frontArmX = -4.2;
+      frontArmY = -29;
+      frontArmAng = 1.62 - Math.sin(t * 12) * 0.1;
+      mx = -8.4;
+      my = 3.4;
+    } else if (isSkiBrake) {
+      frontArmX = -4.2;
+      frontArmY = -29;
+      frontArmAng = 1.05;
+      mx = -8.8;
+      my = 2.8;
+    } else {
+      frontArmX = -4.0;
+      frontArmY = -29;
+      frontArmAng = -0.15 + Math.sin(polePhase) * 0.78;
+      mx = 6.8;
+      my = 6.8;
+    }
+  } else if (isSkateSpin) {
+    frontArmX = -4.2;
+    frontArmY = -30;
+    frontArmAng = 2.65 - Math.sin(t * 16) * 0.08;
+    mx = -5.0;
+    my = 6.2;
+  } else if (isSkateBrake) {
+    frontArmX = -4.2;
+    frontArmY = -29;
+    frontArmAng = 1.05;
+    mx = -8.8;
+    my = 2.8;
+  } else if (isSkateFall) {
+    frontArmX = -4;
+    frontArmY = -29;
+    frontArmAng = 1.75 - Math.sin(t * 22) * 0.58;
+    mx = -7.8;
+    my = 4.4;
+  } else if (isSkateGlide) {
+    frontArmX = -4;
+    frontArmY = -30;
+    frontArmAng = 0.35 - Math.sin(stridePhase) * 0.68;
+    mx = -7.2;
+    my = 5.8;
   } else if (running) {
     frontArmAng = -Math.sin(stridePhase) * 0.65;
     frontArmX = -4;
@@ -613,6 +1102,39 @@ export function drawStyledElfVector(
     c.beginPath();
     c.arc(mx * 1.06, my * 1.05, 1.5, 0, Math.PI * 2);
     c.fill();
+  }
+  // Ski pole in front hand (matching back hand pole with snow basket)
+  if (skiing) {
+    const poleAng = isSkiTuck
+      ? 1.12
+      : isSkiJump
+        ? 0.48
+        : isSkiBrake
+          ? 0.76
+          : 0.42 + Math.sin(polePhase) * 0.26;
+    c.save();
+    c.translate(mx, my);
+    c.rotate(-frontArmAng - bodyPitch + poleAng);
+    c.strokeStyle = '#475569';
+    c.lineWidth = 1.35;
+    c.lineCap = 'round';
+    c.beginPath();
+    c.moveTo(0, -1.6);
+    c.lineTo(-19.5, 14.5);
+    c.stroke();
+    // Little grip strap highlight
+    c.strokeStyle = '#E2E8F0';
+    c.lineWidth = 0.8;
+    c.beginPath();
+    c.moveTo(-0.5, -1.2);
+    c.lineTo(-3.2, 0.8);
+    c.stroke();
+    // Round snow basket near pole tip
+    c.fillStyle = '#0F172A';
+    c.beginPath();
+    c.ellipse(-16.6, 12.4, 2.5, 1.05, -0.62, 0, Math.PI * 2);
+    c.fill();
+    c.restore();
   }
   // Visible packed snowball held in mitten during shaping & windup
   if (holdBall > 0.05) {

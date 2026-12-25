@@ -81,8 +81,8 @@ jobs:
                   applicationId = "app.cozy.snow"
                   minSdk = 26
                   targetSdk = 35
-                  versionCode = 4
-                  versionName = "2.2"
+                  versionCode = 3
+                  versionName = "2.1"
               }
               compileOptions {
                   sourceCompatibility = JavaVersion.VERSION_17
@@ -147,32 +147,27 @@ jobs:
               android:height="108dp"
               android:viewportWidth="108"
               android:viewportHeight="108">
-              <!-- Deep sapphire to northern pine night sky -->
               <path android:pathData="M0,0h108v108h-108z">
                   <aapt:attr name="android:fillColor">
                       <gradient
                           android:startX="54" android:startY="0"
                           android:endX="54" android:endY="108"
                           android:type="linear">
-                          <item android:offset="0" android:color="#FF061326" />
-                          <item android:offset="0.52" android:color="#FF0F3544" />
-                          <item android:offset="1" android:color="#FF0A2422" />
+                          <item android:offset="0" android:color="#FF0A1A3A" />
+                          <item android:offset="1" android:color="#FF2F5189" />
                       </gradient>
                   </aapt:attr>
               </path>
-              <!-- Soft golden & emerald aurora ribbons -->
-              <path android:fillColor="#2E34F5B8" android:pathData="M0,36 Q28,14 58,34 T108,24 L108,52 Q72,62 42,46 T0,58 Z" />
-              <path android:fillColor="#2EFFD97D" android:pathData="M0,44 Q38,24 72,40 T108,32 L108,54 Q66,64 32,48 T0,62 Z" />
-              <!-- Subtle warm glow behind the globe -->
-              <path android:fillColor="#22FFF1C4" android:pathData="M54,18 a34,34 0 1,0 0,68 a34,34 0 1,0 0,-68 Z" />
-              <!-- Golden twinkle stars -->
-              <path android:fillColor="#FFFFE7A0" android:pathData="M24,25 L25.4,28.6 L29,30 L25.4,31.4 L24,35 L22.6,31.4 L19,30 L22.6,28.6 Z" />
-              <path android:fillColor="#FFFFE7A0" android:pathData="M83,24 L84.6,28.4 L89,30 L84.6,31.6 L83,36 L81.4,31.6 L77,30 L81.4,28.4 Z" />
-              <path android:fillColor="#CCFFFFFF" android:pathData="M36,16 a1.0,1.0 0 1,0 2.0,0 a1.0,1.0 0 1,0 -2.0,0 Z" />
-              <path android:fillColor="#CCFFFFFF" android:pathData="M71,14 a0.9,0.9 0 1,0 1.8,0 a0.9,0.9 0 1,0 -1.8,0 Z" />
-              <path android:fillColor="#CCFFFFFF" android:pathData="M16,46 a0.9,0.9 0 1,0 1.8,0 a0.9,0.9 0 1,0 -1.8,0 Z" />
-              <path android:fillColor="#CCFFFFFF" android:pathData="M91,48 a0.9,0.9 0 1,0 1.8,0 a0.9,0.9 0 1,0 -1.8,0 Z" />
-              <path android:fillColor="#CCFFFFFF" android:pathData="M62,18 a0.8,0.8 0 1,0 1.6,0 a0.8,0.8 0 1,0 -1.6,0 Z" />
+              <path android:fillColor="#33FFF4D6" android:pathData="M69,28 a11,11 0 1,0 22,0 a11,11 0 1,0 -22,0 Z" />
+              <path android:fillColor="#FFFFF4D6" android:pathData="M73.5,28 a6.5,6.5 0 1,0 13.0,0 a6.5,6.5 0 1,0 -13.0,0 Z" />
+              <path android:fillColor="#CCFFFFFF" android:pathData="M17.1,20 a0.9,0.9 0 1,0 1.8,0 a0.9,0.9 0 1,0 -1.8,0 Z" />
+              <path android:fillColor="#CCFFFFFF" android:pathData="M33.3,12 a0.7,0.7 0 1,0 1.4,0 a0.7,0.7 0 1,0 -1.4,0 Z" />
+              <path android:fillColor="#CCFFFFFF" android:pathData="M91.2,14 a0.8,0.8 0 1,0 1.6,0 a0.8,0.8 0 1,0 -1.6,0 Z" />
+              <path android:fillColor="#CCFFFFFF" android:pathData="M75.4,36 a0.6,0.6 0 1,0 1.2,0 a0.6,0.6 0 1,0 -1.2,0 Z" />
+              <path android:fillColor="#CCFFFFFF" android:pathData="M13.3,48 a0.7,0.7 0 1,0 1.4,0 a0.7,0.7 0 1,0 -1.4,0 Z" />
+              <path android:fillColor="#CCFFFFFF" android:pathData="M95.3,56 a0.7,0.7 0 1,0 1.4,0 a0.7,0.7 0 1,0 -1.4,0 Z" />
+              <path android:fillColor="#CCFFFFFF" android:pathData="M25.4,34 a0.6,0.6 0 1,0 1.2,0 a0.6,0.6 0 1,0 -1.2,0 Z" />
+              <path android:fillColor="#CCFFFFFF" android:pathData="M59.4,10 a0.6,0.6 0 1,0 1.2,0 a0.6,0.6 0 1,0 -1.2,0 Z" />
           </vector>
           EOF
 
@@ -183,84 +178,29 @@ jobs:
               android:height="108dp"
               android:viewportWidth="108"
               android:viewportHeight="108">
-              <!-- Frost icicles subtle crown -->
-              <path android:fillColor="#88D8F0FF" android:pathData="M24,18 L27,18 L25.5,27 Z M30,18 L34,18 L32,24 Z M74,18 L77,18 L75.5,26 Z M80,18 L84,18 L82,29 Z" />
-
-              <!-- Outer crystal snow-globe dome -->
-              <path android:fillColor="#26BFE6FF" android:strokeColor="#DDEAF8FF" android:strokeWidth="1.5"
-                  android:pathData="M54,26 a26,26 0 1,0 0,52 a26,26 0 1,0 0,-52 Z" />
-
-              <!-- Snow ground inside the globe -->
-              <path android:fillColor="#FFF1F7FF"
-                  android:pathData="M31.5,64.5 Q42,60.5 54,62.5 Q66,60.5 76.5,64.5 A26,26 0 0,1 31.5,64.5 Z" />
-
-              <!-- Tiny warm pine & glowing chalet inside the globe -->
-              <path android:fillColor="#FF1B5A49" android:pathData="M36.5,52 L32.5,62 L40.5,62 Z" />
-              <path android:fillColor="#FF22705B" android:pathData="M36.5,47 L33.2,55 L39.8,55 Z" />
-              <path android:fillColor="#FFEBF5FF" android:pathData="M36.5,47 L34.7,51.2 L38.3,51.2 Z" />
-              <path android:fillColor="#FFFFD97D" android:pathData="M35.2,57 a0.8,0.8 0 1,0 1.6,0 a0.8,0.8 0 1,0 -1.6,0 Z" />
-              <path android:fillColor="#FFFFD97D" android:pathData="M37.4,59.5 a0.7,0.7 0 1,0 1.4,0 a0.7,0.7 0 1,0 -1.4,0 Z" />
-
-              <path android:fillColor="#FF7A4B2A" android:pathData="M67.5,55 L75.5,55 L75.5,62.5 L67.5,62.5 Z" />
-              <path android:fillColor="#FF4F2E1A" android:pathData="M66.2,55.5 L71.5,50 L76.8,55.5 Z" />
-              <path android:fillColor="#FFFFFFFF" android:pathData="M66.8,55 L71.5,50 L76.2,55 L74.6,55 L71.5,51.8 L68.4,55 Z" />
-              <path android:fillColor="#FFFFD166" android:pathData="M69.8,57.2 L73.2,57.2 L73.2,60.2 L69.8,60.2 Z" />
-
-              <!-- Snowman twig arms -->
-              <path android:strokeColor="#FF6B4226" android:strokeWidth="1.5" android:strokeLineCap="round"
-                  android:pathData="M45.5,55 L39,50.5 M41.2,52 L40.4,48.8 M62.5,55 L69,50.5 M66.8,52 L67.6,48.8" />
-
-              <!-- Rounded snowman body & head -->
-              <path android:fillColor="#FFF8FBFF" android:strokeColor="#FFB6CAE2" android:strokeWidth="0.9"
-                  android:pathData="M42.5,62.5 a11.5,9.8 0 1,0 23,0 a11.5,9.8 0 1,0 -23,0 Z" />
-              <path android:fillColor="#FFFFFFFF" android:strokeColor="#FFB6CAE2" android:strokeWidth="0.9"
-                  android:pathData="M45.8,47 a8.2,7.8 0 1,0 16.4,0 a8.2,7.8 0 1,0 -16.4,0 Z" />
-
-              <!-- Soft blush & coal buttons/eyes/smile -->
-              <path android:fillColor="#55FF9EA6" android:pathData="M48.6,48.6 a1.6,1.0 0 1,0 3.2,0 a1.6,1.0 0 1,0 -3.2,0 Z" />
-              <path android:fillColor="#55FF9EA6" android:pathData="M56.2,48.6 a1.6,1.0 0 1,0 3.2,0 a1.6,1.0 0 1,0 -3.2,0 Z" />
-              <path android:fillColor="#FF1F2633" android:pathData="M50.4,45.8 a1.0,1.0 0 1,0 2.0,0 a1.0,1.0 0 1,0 -2.0,0 Z" />
-              <path android:fillColor="#FF1F2633" android:pathData="M55.6,45.8 a1.0,1.0 0 1,0 2.0,0 a1.0,1.0 0 1,0 -2.0,0 Z" />
-              <path android:strokeColor="#FF1F2633" android:strokeWidth="0.9" android:strokeLineCap="round" android:fillColor="#00000000"
-                  android:pathData="M51,49.6 Q54,51.6 57,49.6" />
-              <path android:fillColor="#FF523522" android:pathData="M52.8,59 a1.2,1.2 0 1,0 2.4,0 a1.2,1.2 0 1,0 -2.4,0 Z" />
-              <path android:fillColor="#FF523522" android:pathData="M52.8,63 a1.2,1.2 0 1,0 2.4,0 a1.2,1.2 0 1,0 -2.4,0 Z" />
-              <path android:fillColor="#FF523522" android:pathData="M52.8,67 a1.2,1.2 0 1,0 2.4,0 a1.2,1.2 0 1,0 -2.4,0 Z" />
-
-              <!-- Carrot nose -->
-              <path android:fillColor="#FFF27D23" android:pathData="M53.4,46.8 L60.2,48.0 L53.4,49.4 Z" />
-
-              <!-- Crimson knitted scarf with gold stripes -->
-              <path android:fillColor="#FFB91C1C" android:pathData="M45.8,52.8 L62.2,52.8 Q63.2,52.8 63.2,54.2 L63.2,55.8 Q63.2,57.2 62.2,57.2 L45.8,57.2 Q44.8,57.2 44.8,55.8 L44.8,54.2 Q44.8,52.8 45.8,52.8 Z" />
-              <path android:fillColor="#FFB91C1C" android:pathData="M56.2,56.5 L60.8,56.5 L61.6,64.8 L57.0,64.8 Z" />
-              <path android:fillColor="#FFFFD166" android:pathData="M48.2,53.2 L49.6,53.2 L49.6,56.8 L48.2,56.8 Z" />
-              <path android:fillColor="#FFFFD166" android:pathData="M53.2,53.2 L54.6,53.2 L54.6,56.8 L53.2,56.8 Z" />
-              <path android:fillColor="#FFFFD166" android:pathData="M56.6,61.2 L61.2,61.2 L61.3,62.5 L56.7,62.5 Z" />
-
-              <!-- Classic Santa velvet hat with fluffy white trim & golden jingle bell -->
-              <path android:fillColor="#FFC81E2B" android:pathData="M45.4,42.0 Q52.5,28.8 62.5,35.6 L66.5,43.0 L62.6,44.2 Q60.8,39.8 59.5,42.0 Z" />
-              <path android:fillColor="#FFFFFFFF" android:pathData="M44.2,40.4 L62.6,40.4 Q64.2,40.4 64.2,42.2 Q64.2,44.0 62.6,44.0 L44.2,44.0 Q42.6,44.0 42.6,42.2 Q42.6,40.4 44.2,40.4 Z" />
-              <path android:fillColor="#FFFFC947" android:strokeColor="#FF9E6B0C" android:strokeWidth="0.6"
-                  android:pathData="M63.4,44.6 a2.3,2.3 0 1,0 4.6,0 a2.3,2.3 0 1,0 -4.6,0 Z" />
-              <path android:fillColor="#FFFFF5C2" android:pathData="M64.8,43.8 a0.7,0.7 0 1,0 1.4,0 a0.7,0.7 0 1,0 -1.4,0 Z" />
-
-              <!-- Curved glass specular reflection arc -->
-              <path android:strokeColor="#CCFFFFFF" android:strokeWidth="2.1" android:strokeLineCap="round" android:fillColor="#00000000"
-                  android:pathData="M34.2,44 A22,22 0 0,1 46.5,30.2" />
-
-              <!-- Warm carved wooden snow-globe pedestal base -->
-              <path android:fillColor="#FF5A341C" android:pathData="M33.5,73.5 L74.5,73.5 Q76.5,73.5 76.5,76.0 L77.5,82.5 Q77.5,85.0 74.5,85.0 L33.5,85.0 Q30.5,85.0 30.5,82.5 L31.5,76.0 Q31.5,73.5 33.5,73.5 Z" />
-              <path android:fillColor="#FF8A5430" android:pathData="M34.5,75.0 L73.5,75.0 L73.5,77.6 L34.5,77.6 Z" />
-              <path android:fillColor="#FFE9F4FF" android:pathData="M36,72.2 Q46,74.2 54,72.6 Q62,74.2 72,72.2 Q74.5,73.5 74.5,74.5 L33.5,74.5 Q33.5,73.5 36,72.2 Z" />
-              <path android:strokeColor="#AAFFD97D" android:strokeWidth="0.9" android:fillColor="#00000000"
-                  android:pathData="M33.5,80.4 L74.5,80.4" />
-
-              <!-- Sparkle snowflakes inside & around the globe -->
-              <path android:fillColor="#F0FFFFFF" android:pathData="M43,35.5 a1.1,1.1 0 1,0 2.2,0 a1.1,1.1 0 1,0 -2.2,0 Z" />
-              <path android:fillColor="#F0FFFFFF" android:pathData="M67.5,38.0 a1.0,1.0 0 1,0 2.0,0 a1.0,1.0 0 1,0 -2.0,0 Z" />
-              <path android:fillColor="#E6FFFFFF" android:pathData="M24,62 a1.3,1.3 0 1,0 2.6,0 a1.3,1.3 0 1,0 -2.6,0 Z" />
-              <path android:fillColor="#E6FFFFFF" android:pathData="M82,66 a1.2,1.2 0 1,0 2.4,0 a1.2,1.2 0 1,0 -2.4,0 Z" />
-              <path android:fillColor="#FFFFE7A0" android:pathData="M60.8,31.0 L61.6,33.0 L63.6,33.8 L61.6,34.6 L60.8,36.6 L60.0,34.6 L58.0,33.8 L60.0,33.0 Z" />
+              <path android:fillColor="#FFEAF2FF" android:pathData="M0,88 Q54,76 108,88 L108,108 L0,108 Z" />
+              <path android:strokeColor="#FF6B4A2B" android:strokeWidth="1.8" android:strokeLineCap="round" android:pathData="M44.5,56 L34,49" />
+              <path android:strokeColor="#FF6B4A2B" android:strokeWidth="1.8" android:strokeLineCap="round" android:pathData="M63.5,56 L74,49" />
+              <path android:fillColor="#FFF4F8FF" android:strokeColor="#FFB9CBE6" android:strokeWidth="0.8" android:pathData="M41,74 a13,13 0 1,0 26,0 a13,13 0 1,0 -26,0 Z" />
+              <path android:fillColor="#FFF4F8FF" android:strokeColor="#FFB9CBE6" android:strokeWidth="0.8" android:pathData="M44,55 a10,10 0 1,0 20,0 a10,10 0 1,0 -20,0 Z" />
+              <path android:fillColor="#FFF4F8FF" android:strokeColor="#FFB9CBE6" android:strokeWidth="0.8" android:pathData="M46.5,40 a7.5,7.5 0 1,0 15.0,0 a7.5,7.5 0 1,0 -15.0,0 Z" />
+              <path android:fillColor="#FF2A2F3A" android:pathData="M50.7,38.6 a0.9,0.9 0 1,0 1.8,0 a0.9,0.9 0 1,0 -1.8,0 Z" />
+              <path android:fillColor="#FF2A2F3A" android:pathData="M55.5,38.6 a0.9,0.9 0 1,0 1.8,0 a0.9,0.9 0 1,0 -1.8,0 Z" />
+              <path android:fillColor="#FFF28C28" android:pathData="M54,40.4 L61,41.6 L54,42.8 Z" />
+              <path android:fillColor="#FF2A2F3A" android:pathData="M53.0,52 a1.0,1.0 0 1,0 2.0,0 a1.0,1.0 0 1,0 -2.0,0 Z" />
+              <path android:fillColor="#FF2A2F3A" android:pathData="M53.0,56 a1.0,1.0 0 1,0 2.0,0 a1.0,1.0 0 1,0 -2.0,0 Z" />
+              <path android:fillColor="#FF2A2F3A" android:pathData="M53.0,60 a1.0,1.0 0 1,0 2.0,0 a1.0,1.0 0 1,0 -2.0,0 Z" />
+              <path android:fillColor="#FFD64550" android:pathData="M45.5,46.5 L62.5,46.5 Q63.5,46.5 63.5,47.5 L63.5,49 Q63.5,50 62.5,50 L45.5,50 Q44.5,50 44.5,49 L44.5,47.5 Q44.5,46.5 45.5,46.5 Z" />
+              <path android:fillColor="#FFD64550" android:pathData="M58,49 L62,49 L62.5,58 L58.5,58 Z" />
+              <path android:fillColor="#FF1E1E26" android:pathData="M43.5,31 L64.5,31 Q65.5,31 65.5,32 L65.5,33 Q65.5,34 64.5,34 L43.5,34 Q42.5,34 42.5,33 L42.5,32 Q42.5,31 43.5,31 Z" />
+              <path android:fillColor="#FF1E1E26" android:pathData="M47.5,22 L60.5,22 L60.5,31.5 L47.5,31.5 Z" />
+              <path android:fillColor="#FFD64550" android:pathData="M47.5,27.5 L60.5,27.5 L60.5,29.8 L47.5,29.8 Z" />
+              <path android:fillColor="#E6FFFFFF" android:pathData="M24.2,40 a1.8,1.8 0 1,0 3.6,0 a1.8,1.8 0 1,0 -3.6,0 Z" />
+              <path android:fillColor="#E6FFFFFF" android:pathData="M80.4,58 a1.6,1.6 0 1,0 3.2,0 a1.6,1.6 0 1,0 -3.2,0 Z" />
+              <path android:fillColor="#E6FFFFFF" android:pathData="M28.6,68 a1.4,1.4 0 1,0 2.8,0 a1.4,1.4 0 1,0 -2.8,0 Z" />
+              <path android:fillColor="#E6FFFFFF" android:pathData="M86.8,44 a1.2,1.2 0 1,0 2.4,0 a1.2,1.2 0 1,0 -2.4,0 Z" />
+              <path android:fillColor="#E6FFFFFF" android:pathData="M20.8,56 a1.2,1.2 0 1,0 2.4,0 a1.2,1.2 0 1,0 -2.4,0 Z" />
+              <path android:fillColor="#E6FFFFFF" android:pathData="M70.8,30 a1.2,1.2 0 1,0 2.4,0 a1.2,1.2 0 1,0 -2.4,0 Z" />
           </vector>
           EOF
 
@@ -271,16 +211,14 @@ jobs:
               android:height="108dp"
               android:viewportWidth="108"
               android:viewportHeight="108">
-              <path android:strokeColor="#FF000000" android:strokeWidth="2.4" android:fillColor="#00000000"
-                  android:pathData="M54,26 a26,26 0 1,0 0,52 a26,26 0 1,0 0,-52 Z" />
-              <path android:fillColor="#FF000000"
-                  android:pathData="M43,63 a11,9.5 0 1,0 22,0 a11,9.5 0 1,0 -22,0 Z" />
-              <path android:fillColor="#FF000000"
-                  android:pathData="M46,47 a8,7.6 0 1,0 16,0 a8,7.6 0 1,0 -16,0 Z" />
-              <path android:fillColor="#FF000000"
-                  android:pathData="M44.5,42 Q52.5,29 63,36 L67,44 L44.5,44 Z" />
-              <path android:fillColor="#FF000000"
-                  android:pathData="M32,74 L76,74 L77.5,84 L30.5,84 Z" />
+              <path android:fillColor="#FF000000" android:pathData="M41,74 a13,13 0 1,0 26,0 a13,13 0 1,0 -26,0 Z" />
+              <path android:fillColor="#FF000000" android:pathData="M44,55 a10,10 0 1,0 20,0 a10,10 0 1,0 -20,0 Z" />
+              <path android:fillColor="#FF000000" android:pathData="M46.5,40 a7.5,7.5 0 1,0 15.0,0 a7.5,7.5 0 1,0 -15.0,0 Z" />
+              <path android:fillColor="#FF000000" android:pathData="M42.5,31 L65.5,31 L65.5,34 L42.5,34 Z" />
+              <path android:fillColor="#FF000000" android:pathData="M47.5,22 L60.5,22 L60.5,31.5 L47.5,31.5 Z" />
+              <path android:fillColor="#FF000000" android:pathData="M24.2,40 a1.8,1.8 0 1,0 3.6,0 a1.8,1.8 0 1,0 -3.6,0 Z" />
+              <path android:fillColor="#FF000000" android:pathData="M80.4,58 a1.6,1.6 0 1,0 3.2,0 a1.6,1.6 0 1,0 -3.2,0 Z" />
+              <path android:fillColor="#FF000000" android:pathData="M86.8,44 a1.2,1.2 0 1,0 2.4,0 a1.2,1.2 0 1,0 -2.4,0 Z" />
           </vector>
           EOF
 

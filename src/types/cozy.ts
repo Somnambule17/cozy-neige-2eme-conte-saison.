@@ -1,3 +1,5 @@
+import type { LiveWeatherData } from '../engine/WeatherService';
+
 export interface CozySettings {
   // Décor et ciel
   scene: number;
@@ -6,6 +8,26 @@ export interface CozySettings {
   hasbg: boolean;
   bgDataUrl: string | null;
   dim: number;
+
+  // Météo réelle
+  weather_on: boolean;
+  weather_apply_scene: boolean;
+  weather_thermo_on: boolean;
+  weather_thermo_style: number; // 0..9
+  weather_thermo_x: number; // 0..100 (% horizontal)
+  weather_thermo_y: number; // 0..92 (% vertical)
+  weather_thermo_scale: number; // 50..180 (% taille)
+  weather_thermo_opacity: number; // 0..85 (% transparence)
+  weather_unit: number; // 0 = °C, 1 = °F
+  weather_refresh_min: number; // 0 = manuelle, sinon intervalle en minutes (15, 30, 60, 120, 360)
+  weather_country_code: string;
+  weather_dept: string;
+  weather_city: string;
+  weather_region: string;
+  weather_country: string;
+  weather_lat: number | null;
+  weather_lon: number | null;
+  weather_cached: LiveWeatherData | null;
 
   // Aurores boréales
   aurora_on: boolean;
@@ -74,6 +96,15 @@ export interface CozySettings {
   elf_speed: number;
   elf_size: number;
 
+  // Télésiège alpin & télécabines
+  chairlift_on: boolean;
+  chairlift_freq: number;
+  chairlift_dir: number;
+  chairlift_vehicle: number; // 0 = mélange, 1 = télésièges seuls, 2 = télécabines seules
+  chairlift_height: number; // 10..65 (% depuis le haut)
+  chairlift_size: number; // 60..160 (% taille)
+  chairlift_snowboard_pct: number; // 0..100 (% snowboarders)
+
   // Père Noël
   santa_on: boolean;
   bell_on: boolean;
@@ -96,6 +127,7 @@ export interface CozySettings {
 
   // Sons de Noël & Vibrations
   sounds_on: boolean;
+  bell_sound_on: boolean;
   bell_sound: number;
   vib_bell_on: boolean;
   vib_firework_on: boolean;
@@ -107,6 +139,14 @@ export interface CozySettings {
   tilt_ledge: boolean;
   tilt_sens: number;
   sim_tilt: number;
+
+  // Événements & modes de fête
+  event_mode: number; // 0 = auto calendrier, 1 = normal, 2 = Réveillon/Nouvel An, 3 = Fête de Noël, 4 = Nuit de gala
+  event_auto_nye: boolean;
+
+  // Mode économie de batterie
+  battery_saver_mode: number; // 0 = auto, 1 = toujours actif, 2 = désactivé
+  battery_saver_threshold: number; // 10..50 (%)
 }
 
 export interface CozyTriggers {
@@ -114,6 +154,7 @@ export interface CozyTriggers {
   call_santa: number;
   call_elves: number;
   call_shake: number;
+  call_nye_show: number;
 }
 
 export interface StarColorOption {
@@ -179,6 +220,16 @@ export const BELL_SOUND_OPTIONS: string[] = [
   '⛪ Cathédrale',
   '✨ Féerique',
   '🏔️ Cloche alpine',
+  '🎶 Carillon de Noël',
+  '🔮 Boule à neige',
+  '⚡ Clochette d’argent',
+  '🔔 Double ding-dong',
+  '🎄 Bourdon polaire',
+  '🎻 Harpe glacée',
+  '🕯️ Église de village',
+  '🚂 Train polaire',
+  '🌟 Étoile céleste',
+  '🥁 Cloche de lutin',
 ];
 
 export const SNOWMAN_STYLE_OPTIONS: string[] = [
@@ -254,19 +305,38 @@ export const STALACTITE_STYLE_OPTIONS: string[] = [
 ];
 
 export const DEFAULT_SETTINGS: CozySettings = {
-  scene: 0,
-  cycle_on: true,
+  scene: 6,
+  cycle_on: false,
   sim_hour: 0,
   hasbg: false,
   bgDataUrl: null,
-  dim: 30,
+  dim: 0,
 
-  aurora_on: true,
+  weather_on: true,
+  weather_apply_scene: false,
+  weather_thermo_on: true,
+  weather_thermo_style: 4,
+  weather_thermo_x: 88,
+  weather_thermo_y: 1,
+  weather_thermo_scale: 100,
+  weather_thermo_opacity: 0,
+  weather_unit: 0,
+  weather_refresh_min: 15,
+  weather_country_code: 'FR',
+  weather_dept: '',
+  weather_city: '',
+  weather_region: '',
+  weather_country: '',
+  weather_lat: null,
+  weather_lon: null,
+  weather_cached: null,
+
+  aurora_on: false,
   aurora_color: 0,
 
   snow_on: true,
   snow_realistic: true,
-  flake_size: 1,
+  flake_size: 0,
   flake_style: 0,
   density: 50,
   speed: 50,
@@ -277,11 +347,11 @@ export const DEFAULT_SETTINGS: CozySettings = {
   stars_night: false,
   stars_freq: 1,
   stars_speed: 50,
-  stars_colors: [0, 1, 2],
+  stars_colors: [0, 1, 2, 3, 4, 5],
 
   stalactites_on: true,
   stalactite_style: 0,
-  stalactite_count: 5,
+  stalactite_count: 1,
   stalactite_size: 50,
   stalactite_opacity: 65,
   stalactite_regen: 25,
@@ -301,10 +371,10 @@ export const DEFAULT_SETTINGS: CozySettings = {
   dock_pos: 7,
   ledge_disabled: [],
 
-  tap_plow_on: true,
-  plowfreq: 2,
-  plowspeed: 50,
-  size_plow: 50,
+  tap_plow_on: false,
+  plowfreq: 1,
+  plowspeed: 30,
+  size_plow: 70,
   plow_bounce: 20,
   plow_wake: true,
   plow_loop: false,
@@ -312,21 +382,29 @@ export const DEFAULT_SETTINGS: CozySettings = {
 
   elves_on: true,
   elf_style: 0,
-  elf_random_style: false,
+  elf_random_style: true,
   elf_mode: 3,
   elf_count: 0,
-  elf_respawn: 8,
+  elf_respawn: 7,
   splat_size: 50,
   elf_interval: 9,
   elf_speed: 50,
-  elf_size: 50,
+  elf_size: 52,
+
+  chairlift_on: true,
+  chairlift_freq: 2,
+  chairlift_dir: 2,
+  chairlift_vehicle: 0,
+  chairlift_height: 15,
+  chairlift_size: 100,
+  chairlift_snowboard_pct: 42,
 
   santa_on: true,
   bell_on: true,
-  bell_style: 0,
-  bell_x: 11,
+  bell_style: 10,
+  bell_x: 28,
   bell_y: 0,
-  bell_cord: 18,
+  bell_cord: 27,
   santa_freq: 1,
   santa_speed: 40,
   santa_height: 10,
@@ -334,22 +412,29 @@ export const DEFAULT_SETTINGS: CozySettings = {
 
   snowman_on: true,
   snowman_front: false,
-  snowman_style: 0,
-  size_snowman: 50,
+  snowman_style: 1,
+  size_snowman: 51,
   snowman_respawn: 0,
-  shake: 60,
+  shake: 40,
 
   sounds_on: false,
+  bell_sound_on: true,
   bell_sound: 0,
   vib_bell_on: true,
   vib_firework_on: true,
-  vib_duration: 35,
+  vib_duration: 10,
 
-  tilt_snow: true,
+  tilt_snow: false,
   tilt_man: true,
-  tilt_ledge: true,
-  tilt_sens: 50,
+  tilt_ledge: false,
+  tilt_sens: 30,
   sim_tilt: 0,
+
+  event_mode: 0,
+  event_auto_nye: true,
+
+  battery_saver_mode: 0,
+  battery_saver_threshold: 20,
 };
 
 export const PLOW_PALETTE = [
