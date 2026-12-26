@@ -1,4 +1,14 @@
 import { CozySettings } from '../types/cozy';
+import {
+  drawRigBirdBlue,
+  drawRigBirdRobin,
+  drawRigDuckling,
+  drawRigDuckMom,
+  drawRigFrog,
+  drawRigGardenerMan,
+  drawRigGardenerWoman,
+  drawRigRabbit,
+} from './SpriteRig';
 
 interface SpringPetal {
   x: number;
@@ -336,6 +346,43 @@ export class SpringEngine {
   private skyGradKey = '';
 
   private bgImg: HTMLImageElement | null = null;
+  private mowerBodyImg: HTMLImageElement | null = null;
+  private mowerWheelRearImg: HTMLImageElement | null = null;
+  private mowerWheelFrontImg: HTMLImageElement | null = null;
+  private mowerGrassSprayImg: HTMLImageElement | null = null;
+  private mowerSpritesStarted = false;
+
+  // Hand-drawn Spring animal & character sprites
+  private spRabbitImg: HTMLImageElement | null = null;
+  private spFrogImg: HTMLImageElement | null = null;
+  private spDuckMomImg: HTMLImageElement | null = null;
+  private spDucklingImg: HTMLImageElement | null = null;
+  private spGardenerManImg: HTMLImageElement | null = null;
+  private spGardenerWomanImg: HTMLImageElement | null = null;
+  private spBirdBlueImg: HTMLImageElement | null = null;
+  private spBirdRobinImg: HTMLImageElement | null = null;
+
+  private ensureMowerSprites() {
+    if (this.mowerSpritesStarted || typeof Image === 'undefined') return;
+    this.mowerSpritesStarted = true;
+    const loadImg = (src: string, cb: (img: HTMLImageElement) => void) => {
+      const img = new Image();
+      img.onload = () => cb(img);
+      img.src = src;
+    };
+    loadImg('/assets/mower_drawn/mower_body_drawn.png', (img) => (this.mowerBodyImg = img));
+    loadImg('/assets/mower_drawn/mower_wheel_rear_drawn.png', (img) => (this.mowerWheelRearImg = img));
+    loadImg('/assets/mower_drawn/mower_wheel_front_drawn.png', (img) => (this.mowerWheelFrontImg = img));
+    loadImg('/assets/mower_drawn/mower_grass_spray_drawn.png', (img) => (this.mowerGrassSprayImg = img));
+    loadImg('/assets/spring_drawn/rabbit.png', (img) => (this.spRabbitImg = img));
+    loadImg('/assets/spring_drawn/frog.png', (img) => (this.spFrogImg = img));
+    loadImg('/assets/spring_drawn/duck_mom.png', (img) => (this.spDuckMomImg = img));
+    loadImg('/assets/spring_drawn/duckling.png', (img) => (this.spDucklingImg = img));
+    loadImg('/assets/spring_drawn/gardener_man.png', (img) => (this.spGardenerManImg = img));
+    loadImg('/assets/spring_drawn/gardener_woman.png', (img) => (this.spGardenerWomanImg = img));
+    loadImg('/assets/spring_drawn/bird_blue.png', (img) => (this.spBirdBlueImg = img));
+    loadImg('/assets/spring_drawn/bird_robin.png', (img) => (this.spBirdRobinImg = img));
+  }
 
   private petals: SpringPetal[] = [];
   private groundPetals: SpringGroundPetal[] = [];
@@ -371,17 +418,35 @@ export class SpringEngine {
 
   // Growing grass field (0 = freshly mowed, 1 = tall lush meadow)
   private grassHeights: number[] = Array.from({ length: 84 }, (_, i) => 0.42 + ((i * 37) % 100) / 260);
-  // Ride-on lawn mower driven by a gardener
+  // Ride-on classic red tractor lawn mower driven by a detailed gardener
   private mower = {
     active: false,
-    x: -120,
+    x: -180,
     dir: 1,
+    speedCurr: 0,
     wheelAngle: 0,
-    cooldown: 9,
-    chuteTimer: 0,
+    cooldown: 1.5,
     smokeTimer: 0,
-    smoke: [] as { x: number; y: number; vx: number; vy: number; r: number; life: number; maxLife: number }[],
-    clippings: [] as { x: number; y: number; vx: number; vy: number; len: number; rot: number; life: number; maxLife: number; col: string }[],
+    smoothSlope: 0,
+    prevSlope: 0,
+    suspY: 0,
+    suspVy: 0,
+    seatBounceY: 0,
+    seatBounceVy: 0,
+    sprayAlpha: 0,
+    sprayPhase: 0,
+    basketFill: 0,
+    clipSpawnAcc: 0,
+    clippings: Array.from({ length: 18 }, () => ({
+      p: -1,
+      speed: 1.5,
+      lane: 0,
+      sprite: 0,
+      scale: 1,
+      spin: 0,
+      phase: 0,
+    })),
+    smoke: [] as { x: number; y: number; vx: number; vy: number; r: number; life: number; maxLife: number; kind: number }[],
   };
   private popups: SpringPopup[] = [];
   private vines: SpringVine[] = [];
@@ -438,9 +503,25 @@ export class SpringEngine {
     if (this.w === 0) return;
     if (this.mower.active) return;
     this.mower.dir = Math.random() < 0.5 ? 1 : -1;
-    this.mower.x = this.mower.dir > 0 ? -76 * this.d : this.w + 76 * this.d;
+    this.mower.x = this.mower.dir > 0 ? -125 * this.d : this.w + 125 * this.d;
+    this.mower.speedCurr = 0;
     this.mower.active = true;
     this.mower.cooldown = 18;
+    this.mower.suspY = 0;
+    this.mower.suspVy = 0;
+    this.mower.seatBounceY = 0;
+    this.mower.seatBounceVy = 0;
+    this.mower.sprayAlpha = 0;
+    this.mower.sprayPhase = 0;
+    this.mower.basketFill = 0.25;
+    this.mower.clipSpawnAcc = 0;
+    for (const cl of this.mower.clippings) cl.p = -1;
+    const initSlope = Math.atan2(
+      this.groundYAt(this.mower.x + 28 * this.d) - this.groundYAt(this.mower.x - 28 * this.d),
+      56 * this.d
+    );
+    this.mower.smoothSlope = initSlope;
+    this.mower.prevSlope = initSlope;
   }
 
   public triggerButterflyBurst() {
@@ -1772,7 +1853,7 @@ export class SpringEngine {
     }
     avgGrass /= this.grassHeights.length;
 
-    // Ride-on lawn mower update
+    // Ride-on classic red tractor lawn mower update
     const mowerEnabled = Boolean(sp.spring_mower_on ?? true);
     if (mowerEnabled && !this.mower.active) {
       this.mower.cooldown -= dt;
@@ -1781,79 +1862,145 @@ export class SpringEngine {
       }
     }
     if (this.mower.active) {
+      this.ensureMowerSprites();
       const spdPct = Math.max(0, Math.min(100, sp.spring_mower_speed ?? 38));
-      // Very realistic slow ride-on tractor pace: 14..54 * d px/s (default 38% => ~29 * d px/s)
-      const speed = (14 + (spdPct / 100) * 40) * this.d;
-      const moveDx = this.mower.dir * speed * dt;
-      this.mower.x += moveDx;
-      // Couple wheel rotation strictly to ground distance so tires never slip
-      this.mower.wheelAngle += Math.abs(moveDx) / Math.max(1, 8.5 * this.d);
+      const spdNorm = spdPct / 100;
+      const baseSpeed = (16 + spdNorm * 42) * this.d;
+      const bw = 152 * this.d;
+      const bh = bw / 1.2706;
+      const s = this.d * 1.48;
+      const rwR = bw * 0.1302;
 
-      // Cut every grass cell under the mowing deck
-      const deckHalf = 20 * this.d;
+      // Smoothly filtered terrain slope between axles
       const gy = this.groundYAt(this.mower.x);
+      const rawSlope = Math.atan2(
+        this.groundYAt(this.mower.x + 26 * s) - this.groundYAt(this.mower.x - 26 * s),
+        52 * s
+      );
+      const clampedSlope = Math.max(-0.26, Math.min(0.26, rawSlope));
+      this.mower.smoothSlope += (clampedSlope - this.mower.smoothSlope) * Math.min(1, dt * 6.5);
+
+      // Gentle progressive acceleration & deceleration (subtle uphill drag, smooth coasting near edges)
+      const slopeFactor = 1 + Math.max(-0.18, Math.min(0.14, this.mower.smoothSlope * this.mower.dir * 0.9));
+      const exitDist = this.mower.dir > 0 ? this.w + 135 * this.d - this.mower.x : this.mower.x + 135 * this.d;
+      const exitSlow = exitDist < 90 * this.d ? Math.max(0.55, exitDist / (90 * this.d)) : 1;
+      const targetSpeed = baseSpeed * slopeFactor * exitSlow;
+      const accelRate = targetSpeed > this.mower.speedCurr ? 1.85 : 2.3;
+      this.mower.speedCurr += (targetSpeed - this.mower.speedCurr) * Math.min(1, dt * accelRate);
+
+      const moveDx = this.mower.dir * this.mower.speedCurr * dt;
+      this.mower.x += moveDx;
+      // Couple rear wheel rotation strictly to ground distance using exact HD tire radius
+      this.mower.wheelAngle += Math.abs(moveDx) / Math.max(1, rwR);
+
+      // Gentle damped spring suspension reacting to slope changes & subtle turf bumps
+      const slopeDelta = clampedSlope - this.mower.prevSlope;
+      this.mower.prevSlope = clampedSlope;
+      const bumpImpulse =
+        (Math.sin(this.mower.x * 0.042) * 0.78 + Math.sin(this.mower.x * 0.105) * 0.45) *
+        (0.45 + spdNorm * 0.75) * s;
+      this.mower.suspVy += (slopeDelta * 300 * s + bumpImpulse * 14 - this.mower.suspY * 140 - this.mower.suspVy * 12) * dt;
+      this.mower.suspY += this.mower.suspVy * dt;
+      this.mower.suspY = Math.max(-3.2 * s, Math.min(3.2 * s, this.mower.suspY));
+
+      // Secondary delayed body tilt/settle over suspension
+      this.mower.seatBounceVy += ((this.mower.suspY - this.mower.seatBounceY) * 85 - this.mower.seatBounceVy * 8.2) * dt;
+      this.mower.seatBounceY += this.mower.seatBounceVy * dt;
+      this.mower.seatBounceY = Math.max(-3.8 * s, Math.min(3.8 * s, this.mower.seatBounceY));
+
+      // Cut every grass cell under the wide HD mowing deck
+      const deckHalf = bw * 0.27;
       let cutAny = false;
       for (let i = 0; i < this.grassHeights.length; i++) {
         const gx = (i / (this.grassHeights.length - 1)) * this.w;
         if (Math.abs(gx - this.mower.x) <= deckHalf) {
           if (this.grassHeights[i] > 0.14) {
             cutAny = true;
-            this.grassHeights[i] = 0.08 + Math.random() * 0.06;
+            this.grassHeights[i] = 0.06 + Math.random() * 0.05;
           }
         }
       }
-      // Shoot fresh green grass clippings out the side/rear chute
-      this.mower.chuteTimer -= dt;
-      if (cutAny && this.mower.chuteTimer <= 0 && this.mower.clippings.length < 48) {
-        this.mower.chuteTimer = 0.055;
-        for (let k = 0; k < 2; k++) {
-          this.mower.clippings.push({
-            x: this.mower.x - this.mower.dir * 8 * this.d,
-            y: gy - 4 * this.d,
-            vx: (-this.mower.dir * (38 + Math.random() * 38) + (Math.random() - 0.5) * 18) * this.d,
-            vy: -(48 + Math.random() * 52) * this.d,
-            len: (2.6 + Math.random() * 2.8) * this.d,
-            rot: Math.random() * Math.PI,
-            life: 0,
-            maxLife: 0.45 + Math.random() * 0.35,
-            col: Math.random() < 0.5 ? '#59C15B' : '#3E9A44',
-          });
+
+      // Smooth painted botanical grass-spray layer fade & organic time-based oscillation
+      const speedRatio = Math.min(1, this.mower.speedCurr / Math.max(1, 22 * this.d));
+      const targetSpray = cutAny ? 0.92 * speedRatio : 0;
+      const sprayEase = cutAny ? 7.5 : 3.2;
+      this.mower.sprayAlpha += (targetSpray - this.mower.sprayAlpha) * Math.min(1, dt * sprayEase);
+      this.mower.sprayPhase += dt * (4.2 + spdNorm * 4.5);
+
+      // Accumulate fresh grass fill inside the rear basket while cutting
+      const targetFill = cutAny ? Math.min(1, this.mower.basketFill + dt * 0.28) : this.mower.basketFill;
+      this.mower.basketFill += (targetFill - this.mower.basketFill) * Math.min(1, dt * 3.0);
+
+      // Spawn pooled hand-drawn grass blades, leaves & clovers arcing over the basket rim
+      if (cutAny && speedRatio > 0.12) {
+        this.mower.clipSpawnAcc += dt * (11.5 + spdNorm * 8.5);
+        while (this.mower.clipSpawnAcc >= 1) {
+          this.mower.clipSpawnAcc -= 1;
+          for (const cl of this.mower.clippings) {
+            if (cl.p < 0) {
+              cl.p = 0;
+              cl.speed = (1.18 + Math.random() * 0.62) * (0.85 + speedRatio * 0.35);
+              cl.lane = Math.random() * 2 - 1;
+              cl.sprite = Math.floor(Math.random() * 5);
+              cl.scale = 0.8 + Math.random() * 0.45;
+              cl.spin = (Math.random() * 2 - 1) * 5.2;
+              cl.phase = Math.random() * Math.PI * 2;
+              break;
+            }
+          }
         }
       }
-      // Subtle tractor exhaust puff
+
+      // Warm exhaust steam puffs straight from the curved chrome exhaust pipe exit
+      const spriteLeft = -bw * 0.5;
+      const spriteTop = -bh * 0.9877;
+      const cosS = Math.cos(this.mower.smoothSlope);
+      const sinS = Math.sin(this.mower.smoothSlope);
       this.mower.smokeTimer -= dt;
-      if (this.mower.smokeTimer <= 0 && this.mower.smoke.length < 18) {
-        this.mower.smokeTimer = 0.24;
+      if (this.mower.smokeTimer <= 0 && this.mower.smoke.length < 22) {
+        this.mower.smokeTimer = Math.max(0.13, 0.24 - spdNorm * 0.09);
+        const exLocalX = (spriteLeft + 0.7212 * bw) * this.mower.dir;
+        const exLocalY = spriteTop + 0.1685 * bh + this.mower.suspY;
+        const worldExX = this.mower.x + exLocalX * cosS - exLocalY * sinS;
+        const worldExY = gy + exLocalX * sinS + exLocalY * cosS;
         this.mower.smoke.push({
-          x: this.mower.x + this.mower.dir * 18 * this.d,
-          y: gy - 26 * this.d,
-          vx: (-this.mower.dir * 8 + activeWind * 0.25) * this.d,
-          vy: -(20 + Math.random() * 10) * this.d,
-          r: (2.8 + Math.random() * 1.4) * this.d,
+          x: worldExX,
+          y: worldExY,
+          vx: (-this.mower.dir * (9 + Math.random() * 8) + activeWind * 0.28) * this.d,
+          vy: -(22 + Math.random() * 14) * this.d,
+          r: (2.8 + Math.random() * 1.9) * this.d,
           life: 0,
-          maxLife: 0.9 + Math.random() * 0.45,
+          maxLife: 0.85 + Math.random() * 0.55,
+          kind: Math.random() < 0.35 ? 1 : 0,
         });
       }
-      if ((this.mower.dir > 0 && this.mower.x > this.w + 92 * this.d) || (this.mower.dir < 0 && this.mower.x < -92 * this.d)) {
+
+      if ((this.mower.dir > 0 && this.mower.x > this.w + 135 * this.d) || (this.mower.dir < 0 && this.mower.x < -135 * this.d)) {
         this.mower.active = false;
+        this.mower.speedCurr = 0;
+        this.mower.sprayAlpha = 0;
+        this.mower.clipSpawnAcc = 0;
+        for (const cl of this.mower.clippings) cl.p = -1;
         this.mower.cooldown = 16 + Math.random() * 12;
       }
     }
-    for (let i = this.mower.clippings.length - 1; i >= 0; i--) {
-      const cl = this.mower.clippings[i];
-      cl.life += dt;
-      cl.x += cl.vx * dt;
-      cl.y += cl.vy * dt;
-      cl.vy += 240 * this.d * dt;
-      cl.rot += 7 * dt;
-      if (cl.life >= cl.maxLife) this.mower.clippings.splice(i, 1);
+    for (const cl of this.mower.clippings) {
+      if (cl.p >= 0) {
+        cl.p += dt * cl.speed;
+        if (cl.p >= 1) {
+          cl.p = -1;
+        }
+      }
     }
     for (let i = this.mower.smoke.length - 1; i >= 0; i--) {
       const sm = this.mower.smoke[i];
       sm.life += dt;
       sm.x += sm.vx * dt;
       sm.y += sm.vy * dt;
-      sm.r += 3.5 * this.d * dt;
+      sm.vx += (activeWind * 0.22 * this.d - sm.vx * 0.9) * dt;
+      sm.vy -= 4 * this.d * dt;
+      sm.r += 4.2 * this.d * dt;
       if (sm.life >= sm.maxLife) this.mower.smoke.splice(i, 1);
     }
   }
@@ -2301,20 +2448,58 @@ export class SpringEngine {
       c.restore();
     }
 
-    // Dynamic growing grass blades (mowed low behind the lawn mower!)
+    // Dynamic growing grass blades + high-contrast freshly mowed turf strip
     const windAmt = (this.settings?.spring_wind ?? 35) / 100 + this.gustBoost * 0.8;
     const baseGrassCol = this.nightF > 0.5 ? '#2F6F49' : '#3DA449';
     const tallGrassCol = this.nightF > 0.5 ? '#3C8A5A' : '#58C456';
-    c.lineCap = 'round';
+    const mowedDarkCol = this.nightF > 0.5 ? '#1B4B2E' : '#267A37';
+    const mowedLightCol = this.nightF > 0.5 ? '#27683F' : '#5FD35E';
+    const mowedEdgeCol = this.nightF > 0.5 ? '#438F5C' : '#9BF08A';
     const count = this.grassHeights.length;
+    const cellW = this.w / (count - 1);
+
+    // Draw contrasted manicured turf strip along freshly cut cells
+    for (let i = 0; i < count - 1; i++) {
+      const gh = (this.grassHeights[i] + this.grassHeights[i + 1]) * 0.5;
+      if (gh < 0.34) {
+        const strength = Math.max(0, Math.min(1, (0.34 - gh) / 0.22));
+        const x0 = i * cellW;
+        const x1 = x0 + cellW + 1;
+        const y0 = this.groundYAt(x0);
+        const y1 = this.groundYAt(x1);
+        const depth = (6.5 + strength * 7.5) * this.d;
+        const stripeEven = (Math.floor(i / 2) % 2) === 0;
+        c.save();
+        c.globalAlpha = strength * (this.nightF > 0.5 ? 0.62 : 0.78);
+        c.fillStyle = stripeEven ? mowedDarkCol : mowedLightCol;
+        c.beginPath();
+        c.moveTo(x0, y0 - 1.2 * this.d);
+        c.lineTo(x1, y1 - 1.2 * this.d);
+        c.lineTo(x1, y1 + depth);
+        c.lineTo(x0, y0 + depth);
+        c.closePath();
+        c.fill();
+        // Crisp freshly-cut crown highlight right on the mowed edge
+        c.globalAlpha = strength * (this.nightF > 0.5 ? 0.36 : 0.68);
+        c.strokeStyle = mowedEdgeCol;
+        c.lineWidth = Math.max(1.2, 2.0 * this.d);
+        c.beginPath();
+        c.moveTo(x0, y0 - 0.8 * this.d);
+        c.lineTo(x1, y1 - 0.8 * this.d);
+        c.stroke();
+        c.restore();
+      }
+    }
+
+    c.lineCap = 'round';
     for (let i = 0; i < count; i++) {
-      const gx = (i / (count - 1)) * this.w;
+      const gx = i * cellW;
       const gy = this.groundYAt(gx);
-      const gh = this.grassHeights[i]; // 0.08 (freshly mowed) .. 1.0 (tall lush)
-      const bladeH = (3.4 + gh * 19.5 + (i % 3) * 1.4 * gh) * this.d;
+      const gh = this.grassHeights[i]; // 0.06 (freshly mowed) .. 1.0 (tall lush)
+      const bladeH = (2.8 + gh * 20.5 + (i % 3) * 1.5 * gh) * this.d;
       const sway = Math.sin(this.t * (2.2 + (i % 5) * 0.14) + i * 0.65) * (2.2 + 9 * windAmt) * gh * this.d;
-      c.strokeStyle = gh > 0.55 ? tallGrassCol : baseGrassCol;
-      c.lineWidth = Math.max(1.2, (1.55 + gh * 0.85) * this.d);
+      c.strokeStyle = gh < 0.24 ? (i % 2 === 0 ? mowedDarkCol : mowedLightCol) : gh > 0.55 ? tallGrassCol : baseGrassCol;
+      c.lineWidth = Math.max(1.2, (1.5 + gh * 0.88) * this.d);
       c.beginPath();
       c.moveTo(gx, gy + 2 * this.d);
       c.quadraticCurveTo(gx + sway * 0.4, gy - bladeH * 0.55, gx + sway, gy - bladeH);
@@ -2445,271 +2630,116 @@ export class SpringEngine {
   }
 
   private drawBirds(c: CanvasRenderingContext2D) {
+    this.ensureMowerSprites();
+    const ready = (img: HTMLImageElement | null) => img && img.complete && img.naturalWidth > 0;
     for (const b of this.birds) {
-      const sp = BIRD_SPECIES[b.species];
-      const s = b.size * 1.08;
-      // 2-segment wing articulation: outer primaries lag behind inner elbow!
-      const p1 = Math.sin(b.wingPhase);
-      const p2 = Math.sin(b.wingPhase - 0.8);
-      const elbowY = -2 * s - p1 * 9 * s;
-      const tipY = elbowY - p2 * 8.5 * s;
-      const pitch = Math.sin(b.wingPhase) * 0.08;
+      const useRobin = (b.species % 2) === 1;
+      const img = useRobin ? this.spBirdRobinImg : this.spBirdBlueImg;
+      if (!ready(img)) continue;
+      const s = b.size * 1.15;
+      const flap = Math.sin(b.wingPhase);
+      const bobY = flap * 2.8 * s;
+      const pitch = flap * 0.08;
+      const w = (useRobin ? 44 : 42) * s;
+      const h = w * (img!.naturalHeight / img!.naturalWidth);
 
       c.save();
-      c.translate(b.x, b.y);
+      c.translate(b.x, b.y + bobY);
       c.scale(b.dir, 1);
       c.rotate(pitch);
-
-      // Far wing (shaded behind body)
-      c.fillStyle = sp.wing;
-      c.globalAlpha = 0.72;
-      c.beginPath();
-      c.moveTo(1 * s, -2 * s);
-      c.lineTo(-3 * s, elbowY * 0.78 - 2 * s);
-      c.lineTo(-10 * s, tipY * 0.72 - 1 * s);
-      c.lineTo(-6 * s, 0);
-      c.closePath();
-      c.fill();
-      c.globalAlpha = 1;
-
-      // Fanned tail feathers
-      const tailSpread = Math.max(0, p1) * 1.4 * s;
-      c.fillStyle = sp.wing;
-      c.beginPath();
-      c.moveTo(-7.5 * s, 0);
-      c.lineTo(-17.5 * s, -4.2 * s - tailSpread);
-      c.lineTo(-15.5 * s, 0.2 * s);
-      c.lineTo(-17 * s, 3.8 * s + tailSpread * 0.6);
-      c.lineTo(-7.5 * s, 2.2 * s);
-      c.closePath();
-      c.fill();
-
-      // Tucked articulated legs
-      c.strokeStyle = sp.beak;
-      c.lineWidth = 1.1 * s;
-      c.beginPath(); c.moveTo(-3 * s, 4 * s); c.lineTo(-6 * s, 6.2 * s); c.stroke();
-
-      // Streamlined body + rounded head
-      c.fillStyle = sp.body;
-      c.beginPath(); c.ellipse(-0.5 * s, 0, 9.8 * s, 5.1 * s, -0.06, 0, Math.PI * 2); c.fill();
-      c.beginPath(); c.arc(6.2 * s, -2 * s, 4.4 * s, 0, Math.PI * 2); c.fill();
-      // Belly & breast highlight
-      c.fillStyle = sp.belly;
-      c.beginPath(); c.ellipse(2 * s, 2.1 * s, 6.4 * s, 3.1 * s, -0.04, 0, Math.PI * 2); c.fill();
-
-      // Crisp two-part beak
-      c.fillStyle = sp.beak;
-      c.beginPath(); c.moveTo(9.8 * s, -3.1 * s); c.lineTo(15.2 * s, -1.5 * s); c.lineTo(9.8 * s, -0.6 * s); c.closePath(); c.fill();
-      c.fillStyle = 'rgba(0,0,0,0.22)';
-      c.beginPath(); c.moveTo(9.8 * s, -1.4 * s); c.lineTo(14.6 * s, -1.5 * s); c.lineTo(9.6 * s, -0.6 * s); c.closePath(); c.fill();
-
-      // Eye with white ring & specular glint
-      c.fillStyle = '#FFFFFF'; c.beginPath(); c.arc(7.1 * s, -2.5 * s, 1.35 * s, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#111827'; c.beginPath(); c.arc(7.4 * s, -2.5 * s, 0.85 * s, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#FFFFFF'; c.beginPath(); c.arc(7.1 * s, -2.8 * s, 0.32 * s, 0, Math.PI * 2); c.fill();
-
-      // Near articulated 2-segment wing with fanned primary tips
-      c.fillStyle = sp.wing;
-      c.beginPath();
-      c.moveTo(2.5 * s, -1 * s);
-      c.lineTo(-1 * s, elbowY);
-      c.lineTo(-6.5 * s, elbowY * 0.65 + 2 * s);
-      c.lineTo(-4.5 * s, 2 * s);
-      c.closePath();
-      c.fill();
-      c.beginPath();
-      c.moveTo(-1 * s, elbowY);
-      c.lineTo(-12 * s, tipY - 1.5 * s);
-      c.lineTo(-13.5 * s, tipY + 1.8 * s);
-      c.lineTo(-10.5 * s, tipY + 3.2 * s);
-      c.lineTo(-6 * s, elbowY * 0.65 + 2 * s);
-      c.closePath();
-      c.fill();
-
+      if (useRobin) {
+        drawRigBirdRobin(c, img, -w * 0.5, -h * 0.5, w, h, b.wingPhase);
+      } else {
+        drawRigBirdBlue(c, img, -w * 0.5, -h * 0.5, w, h, b.wingPhase);
+      }
       c.restore();
     }
   }
 
   private drawDuckFamily(c: CanvasRenderingContext2D) {
+    this.ensureMowerSprites();
+    const ready = (img: HTMLImageElement | null) => img && img.complete && img.naturalWidth > 0;
     const df = this.duckFamily;
-    const baseY = this.isWaterScene() ? this.waterTopY() + 24 * this.d : this.groundYAt(df.x) - 2 * this.d;
-    const s = this.d * 0.98;
+    const baseY = this.isWaterScene() ? this.waterTopY() + 26 * this.d : this.groundYAt(df.x) - 1 * this.d;
+    const s = this.d * 1.05;
     const onWater = this.isWaterScene();
 
     const drawOneDuck = (x: number, y: number, isMom: boolean, idx: number) => {
-      const ds = isMom ? s : s * 0.58;
-      const paddle = Math.sin(this.t * 7 + idx * 1.4);
-      const bobRot = Math.sin(df.bobPhase - idx * 0.9) * 0.06;
+      const img = isMom ? this.spDuckMomImg : this.spDucklingImg;
+      if (!ready(img)) return;
+      const bobRot = Math.sin(df.bobPhase - idx * 0.9) * 0.065;
+      const bobSq = 1 + Math.sin(df.bobPhase * 2 - idx) * 0.025;
+      const w = (isMom ? 56 : 32) * s;
+      const h = w * (img!.naturalHeight / img!.naturalWidth);
 
       if (onWater) {
-        c.strokeStyle = 'rgba(255,255,255,0.42)';
-        c.lineWidth = 1.2 * ds;
+        c.strokeStyle = 'rgba(255,255,255,0.44)';
+        c.lineWidth = 1.2 * s;
         c.beginPath();
-        c.ellipse(x - df.dir * 6 * ds, y + 1.5 * ds, 14 * ds, 3 * ds, 0, 0, Math.PI * 2);
+        c.ellipse(x - df.dir * 5 * s, y + 1 * s, w * 0.42, 3.2 * s, 0, 0, Math.PI * 2);
         c.stroke();
+      } else {
+        c.fillStyle = 'rgba(0,0,0,0.20)';
+        c.beginPath();
+        c.ellipse(x, y + 1.5 * s, w * 0.36, 3.2 * s, 0, 0, Math.PI * 2);
+        c.fill();
       }
 
       c.save();
       c.translate(x, y);
-      c.scale(df.dir, 1);
-      c.rotate(bobRot);
-
-      // Paddling orange webbed feet
-      const footSwing = paddle * 4 * ds;
-      c.strokeStyle = '#EA580C';
-      c.lineWidth = 1.8 * ds;
-      c.lineCap = 'round';
-      c.beginPath();
-      c.moveTo(-3 * ds, -1 * ds); c.lineTo((-3 + footSwing) * ds, 4 * ds);
-      c.moveTo(2 * ds, -1 * ds); c.lineTo((2 - footSwing) * ds, 4 * ds);
-      c.stroke();
-
-      // Upturned tail feathers
-      c.fillStyle = isMom ? '#5C4430' : '#EAB308';
-      c.beginPath();
-      c.moveTo(-9 * ds, -8 * ds);
-      c.lineTo(-16.5 * ds, -13.5 * ds);
-      c.lineTo(-11 * ds, -3.5 * ds);
-      c.closePath();
-      c.fill();
-
-      // Plump body + graceful S-curved neck
-      c.fillStyle = isMom ? '#7B5E42' : '#FDE047';
-      c.beginPath(); c.ellipse(-0.5 * ds, -6.5 * ds, 12.2 * ds, 6.8 * ds, -0.05, 0, Math.PI * 2); c.fill();
-      c.beginPath();
-      c.moveTo(5.5 * ds, -9 * ds);
-      c.quadraticCurveTo(10.5 * ds, -11.5 * ds, 9 * ds, -17 * ds);
-      c.lineTo(13 * ds, -15 * ds);
-      c.quadraticCurveTo(14 * ds, -8 * ds, 9.5 * ds, -5 * ds);
-      c.closePath();
-      c.fill();
-
-      // Layered folded wing with iridescent mallard speculum
-      c.fillStyle = isMom ? '#654932' : '#FACC15';
-      c.beginPath(); c.ellipse(-2 * ds, -7.2 * ds, 8.2 * ds, 4.1 * ds, 0.12, 0, Math.PI * 2); c.fill();
+      c.scale(df.dir, bobSq);
+      c.rotate(bobRot * 0.55);
       if (isMom) {
-        c.fillStyle = '#0284C7';
-        c.beginPath(); c.ellipse(-4.5 * ds, -6.8 * ds, 3.2 * ds, 1.5 * ds, 0.12, 0, Math.PI * 2); c.fill();
-        c.fillStyle = '#FFFFFF';
-        c.fillRect(6.5 * ds, -12.6 * ds, 6.2 * ds, 1.8 * ds);
-      }
-
-      // Head + sculpted bill + blinking eye
-      c.fillStyle = isMom ? '#14532D' : '#FACC15';
-      c.beginPath(); c.ellipse(10 * ds, -17.5 * ds, 5.8 * ds, 4.8 * ds, 0, 0, Math.PI * 2); c.fill();
-      c.fillStyle = isMom ? '#F59E0B' : '#FB923C';
-      c.beginPath();
-      c.moveTo(14.5 * ds, -18.5 * ds);
-      c.quadraticCurveTo(21.5 * ds, -17.8 * ds, 20.5 * ds, -15.5 * ds);
-      c.lineTo(14.5 * ds, -15.2 * ds);
-      c.closePath();
-      c.fill();
-      if (Math.sin(this.t * 0.9 + idx * 2.1) > 0.96) {
-        c.strokeStyle = '#111827'; c.lineWidth = 1 * ds;
-        c.beginPath(); c.moveTo(10.5 * ds, -18 * ds); c.lineTo(12.8 * ds, -18 * ds); c.stroke();
+        drawRigDuckMom(c, img, -w * 0.5, -h * 0.88, w, h, df.bobPhase, 0, this.t);
       } else {
-        c.fillStyle = '#111827'; c.beginPath(); c.arc(11.8 * ds, -18.2 * ds, 1.15 * ds, 0, Math.PI * 2); c.fill();
-        c.fillStyle = '#FFFFFF'; c.beginPath(); c.arc(11.5 * ds, -18.6 * ds, 0.35 * ds, 0, Math.PI * 2); c.fill();
+        drawRigDuckling(c, img, -w * 0.5, -h * 0.88, w, h, df.bobPhase - idx * 0.9, this.t);
       }
       c.restore();
     };
 
     if (this.momDuckAlive) {
-      drawOneDuck(df.x, baseY + Math.sin(df.bobPhase) * 1.8 * s, true, 0);
+      drawOneDuck(df.x, baseY + Math.sin(df.bobPhase) * 2.0 * s, true, 0);
     }
     for (let k = 1; k <= df.ducklings; k++) {
       if (!this.ducklingAlive[k - 1]) continue;
-      const dx = df.x - df.dir * (22 + k * 14.5) * s;
-      drawOneDuck(dx, baseY + Math.sin(df.bobPhase - k * 1.1) * 1.6 * s, false, k);
+      const dx = df.x - df.dir * (30 + k * 21) * s;
+      drawOneDuck(dx, baseY + Math.sin(df.bobPhase - k * 1.1) * 1.8 * s, false, k);
     }
   }
 
   private drawDeadDucks(c: CanvasRenderingContext2D) {
-    const s = this.d * 0.98;
+    this.ensureMowerSprites();
+    const ready = (img: HTMLImageElement | null) => img && img.complete && img.naturalWidth > 0;
+    const s = this.d * 1.05;
     for (const dd of this.deadDucks) {
-      const ds = dd.isMom ? s : s * 0.58;
+      const img = dd.isMom ? this.spDuckMomImg : this.spDucklingImg;
+      if (!ready(img)) continue;
       const fade = dd.landed && dd.deadTimer > 1.55
         ? Math.max(0, 1 - (dd.deadTimer - 1.55) / 0.45)
         : 1;
       if (fade <= 0.01) continue;
+      const w = (dd.isMom ? 56 : 32) * s;
+      const h = w * (img!.naturalHeight / img!.naturalWidth);
 
       c.save();
       c.globalAlpha = fade;
-
       if (dd.landed) {
         c.fillStyle = 'rgba(0,0,0,0.22)';
         c.beginPath();
-        c.ellipse(dd.x, dd.floorY + 2 * ds, 12.5 * ds, 3.2 * ds, 0, 0, Math.PI * 2);
+        c.ellipse(dd.x, dd.floorY + 2 * s, w * 0.36, 3.2 * s, 0, 0, Math.PI * 2);
         c.fill();
       }
-
-      c.translate(dd.x, dd.y - (dd.landed ? 6 * ds : 0));
+      c.translate(dd.x, dd.y - (dd.landed ? h * 0.35 : 0));
       c.scale(dd.dir, 1);
       c.rotate(dd.rot);
-
-      // Limp orange webbed feet sticking up
-      c.strokeStyle = '#EA580C';
-      c.lineWidth = 1.8 * ds;
-      c.lineCap = 'round';
-      c.beginPath();
-      c.moveTo(-3 * ds, -1 * ds); c.lineTo(-4.5 * ds, 4.5 * ds);
-      c.moveTo(2 * ds, -1 * ds); c.lineTo(3.5 * ds, 4.5 * ds);
-      c.stroke();
-
-      // Tail
-      c.fillStyle = dd.isMom ? '#5C4430' : '#EAB308';
-      c.beginPath();
-      c.moveTo(-9 * ds, -8 * ds);
-      c.lineTo(-16.5 * ds, -13.5 * ds);
-      c.lineTo(-11 * ds, -3.5 * ds);
-      c.closePath();
-      c.fill();
-
-      // Body & neck
-      c.fillStyle = dd.isMom ? '#7B5E42' : '#FDE047';
-      c.beginPath(); c.ellipse(-0.5 * ds, -6.5 * ds, 12.2 * ds, 6.8 * ds, -0.05, 0, Math.PI * 2); c.fill();
-      c.beginPath();
-      c.moveTo(5.5 * ds, -9 * ds);
-      c.quadraticCurveTo(10.5 * ds, -11.5 * ds, 9 * ds, -17 * ds);
-      c.lineTo(13 * ds, -15 * ds);
-      c.quadraticCurveTo(14 * ds, -8 * ds, 9.5 * ds, -5 * ds);
-      c.closePath();
-      c.fill();
-
-      // Wing
-      c.fillStyle = dd.isMom ? '#654932' : '#FACC15';
-      c.beginPath(); c.ellipse(-2 * ds, -7.2 * ds, 8.2 * ds, 4.1 * ds, 0.12, 0, Math.PI * 2); c.fill();
-      if (dd.isMom) {
-        c.fillStyle = '#0284C7';
-        c.beginPath(); c.ellipse(-4.5 * ds, -6.8 * ds, 3.2 * ds, 1.5 * ds, 0.12, 0, Math.PI * 2); c.fill();
-        c.fillStyle = '#FFFFFF';
-        c.fillRect(6.5 * ds, -12.6 * ds, 6.2 * ds, 1.8 * ds);
-      }
-
-      // Head + bill
-      c.fillStyle = dd.isMom ? '#14532D' : '#FACC15';
-      c.beginPath(); c.ellipse(10 * ds, -17.5 * ds, 5.8 * ds, 4.8 * ds, 0, 0, Math.PI * 2); c.fill();
-      c.fillStyle = dd.isMom ? '#F59E0B' : '#FB923C';
-      c.beginPath();
-      c.moveTo(14.5 * ds, -18.5 * ds);
-      c.quadraticCurveTo(21.5 * ds, -17.8 * ds, 20.5 * ds, -15.5 * ds);
-      c.lineTo(14.5 * ds, -15.2 * ds);
-      c.closePath();
-      c.fill();
-
-      // Crossed X eye
-      c.strokeStyle = '#111827';
-      c.lineWidth = 1.25 * ds;
-      c.beginPath();
-      c.moveTo(10.3 * ds, -19.6 * ds); c.lineTo(13.2 * ds, -16.8 * ds);
-      c.moveTo(13.2 * ds, -19.6 * ds); c.lineTo(10.3 * ds, -16.8 * ds);
-      c.stroke();
-
+      c.drawImage(img!, -w * 0.5, -h * 0.5, w, h);
       c.restore();
     }
   }
 
   private drawFrogs(c: CanvasRenderingContext2D) {
+    this.ensureMowerSprites();
+    const ready = this.spFrogImg && this.spFrogImg.complete && this.spFrogImg.naturalWidth > 0;
     if (this.isWaterScene()) {
       for (const lp of this.lilyPads) {
         const px = this.w * lp.xRatio;
@@ -2736,321 +2766,128 @@ export class SpringEngine {
         c.restore();
       }
     }
+    if (!ready) return;
 
     for (const fr of this.frogs) {
-      const s = fr.size * 1.05;
+      const s = fr.size * 1.12;
       const basePy = this.isWaterScene()
         ? this.waterTopY() + this.lilyPads[fr.padIndex].yOff * this.h
         : this.groundYAt(fr.x);
-      const hopArc = fr.jumping ? Math.sin(fr.jumpProg * Math.PI) * 36 * s : 0;
+      const hopArc = fr.jumping ? Math.sin(fr.jumpProg * Math.PI) * 38 * s : 0;
       const stretch = fr.jumping ? Math.sin(fr.jumpProg * Math.PI) : 0;
-      const pitch = fr.jumping ? (fr.jumpProg - 0.5) * 1.15 : -0.18;
+      const croakPulse = fr.croakTimer > 0 ? Math.sin(this.t * 20) * 0.08 : 0;
+      const breath = Math.sin(this.t * 3.1 + fr.padIndex) * 0.03;
+      const pitch = fr.jumping ? (fr.jumpProg - 0.5) * 0.78 : -0.04;
+      const w = 36 * s;
+      const h = w * (this.spFrogImg!.naturalHeight / this.spFrogImg!.naturalWidth);
 
+      c.fillStyle = `rgba(0,0,0,${(0.20 * Math.max(0.35, 1 - hopArc / (55 * s))).toFixed(3)})`;
+      c.beginPath();
+      c.ellipse(fr.x, basePy + 1.5 * s, w * 0.34, 2.8 * s, 0, 0, Math.PI * 2);
+      c.fill();
+
+      const jumpNorm = fr.jumping ? Math.sin(fr.jumpProg * Math.PI) : 0;
+      const croakNorm = fr.croakTimer > 0 ? Math.abs(Math.sin(this.t * 18)) : 0;
       c.save();
-      c.translate(fr.x, basePy - hopArc - 4 * s);
-      c.scale(fr.dir, 1);
-      c.rotate(pitch);
-
-      // Articulated hind jumping leg (folded crouch -> full mid-air extension!)
-      const thighA = -1.1 - stretch * 0.85;
-      const shinA = 1.9 - stretch * 1.65;
-      this.drawLimb2(c, -4 * s, 1 * s, thighA, 8 * s, shinA, 7.5 * s, 4.4 * s, 2.6 * s, '#15803D', '#16A34A', '#166534', 2.4 * s);
-
-      // Streamlined body + pale cream belly + dorsal spots
-      c.fillStyle = '#22C55E';
-      c.beginPath(); c.ellipse(0, 0, (8.6 + stretch * 2.5) * s, (5.8 - stretch * 1.2) * s, -0.08, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#DCFCE7';
-      c.beginPath(); c.ellipse(1.5 * s, 2.4 * s, 6.2 * s, 2.6 * s, -0.05, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#15803D';
-      c.beginPath(); c.arc(-3 * s, -2.5 * s, 1.4 * s, 0, Math.PI * 2); c.arc(0.5 * s, -3.2 * s, 1.1 * s, 0, Math.PI * 2); c.fill();
-
-      // Front supporting arm
-      this.drawLimb2(c, 5.2 * s, 1.5 * s, 0.35 - stretch * 0.3, 4.2 * s, -0.45, 3.6 * s, 2.2 * s, 1.6 * s, '#16A34A', '#15803D', '#166534', 1.4 * s);
-
-      // Puffing golden throat sac when croaking
-      if (fr.croakTimer > 0) {
-        c.fillStyle = '#FEF08A';
-        c.beginPath(); c.arc(6.8 * s, 2.4 * s, (3.4 + Math.sin(this.t * 20) * 1.05) * s, 0, Math.PI * 2); c.fill();
-      }
-
-      // Bulbous blinking eyes with specular highlights
-      c.fillStyle = '#16A34A'; c.beginPath(); c.arc(4.2 * s, -5.8 * s, 3.3 * s, 0, Math.PI * 2); c.fill();
-      c.fillStyle = fr.blinkTimer < 0.14 ? '#15803D' : '#FEF9C3';
-      c.beginPath(); c.arc(4.6 * s, -5.8 * s, 2.2 * s, 0, Math.PI * 2); c.fill();
-      if (fr.blinkTimer >= 0.14) {
-        c.fillStyle = '#111827'; c.beginPath(); c.ellipse(5.1 * s, -5.8 * s, 1.15 * s, 0.9 * s, 0, 0, Math.PI * 2); c.fill();
-        c.fillStyle = '#FFFFFF'; c.beginPath(); c.arc(4.7 * s, -6.3 * s, 0.45 * s, 0, Math.PI * 2); c.fill();
-      }
+      c.translate(fr.x, basePy - hopArc);
+      c.scale(fr.dir * (1 + stretch * 0.08), 1 - stretch * 0.04 + breath * 0.4);
+      c.rotate(pitch * 0.85);
+      drawRigFrog(c, this.spFrogImg, -w * 0.5, -h * 0.90, w, h, fr.jumping, jumpNorm, croakNorm, this.t, fr.padIndex);
       c.restore();
     }
   }
 
   private drawRabbits(c: CanvasRenderingContext2D) {
+    this.ensureMowerSprites();
+    if (!this.spRabbitImg || !this.spRabbitImg.complete || this.spRabbitImg.naturalWidth === 0) return;
     for (const r of this.rabbits) {
-      const coat = RABBIT_COATS[r.coat % RABBIT_COATS.length];
       const gy = this.groundYAt(r.x);
       const y = gy - r.jumpY;
-      const s = r.size * 1.08;
+      const s = r.size * 1.15;
       const air = r.jumpY > 1 * this.d;
-      const breath = Math.sin(this.t * 3.2 + r.coat) * 0.45 * s;
+      const breath = Math.sin(this.t * 3.2 + r.coat) * 0.03;
+      const w = 52 * s;
+      const h = w * (this.spRabbitImg.naturalHeight / this.spRabbitImg.naturalWidth);
 
-      // Shadow
       const shScale = Math.max(0.35, 1 - r.jumpY / (120 * this.d));
-      c.fillStyle = `rgba(0, 0, 0, ${0.2 * shScale})`;
-      c.beginPath(); c.ellipse(r.x, gy + 1.5 * s, 15 * s * shScale, 3.6 * s * shScale, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = `rgba(0, 0, 0, ${(0.22 * shScale).toFixed(3)})`;
+      c.beginPath();
+      c.ellipse(r.x, gy + 1.5 * s, w * 0.34 * shScale, 3.8 * s * shScale, 0, 0, Math.PI * 2);
+      c.fill();
 
       c.save();
       c.translate(r.x, y);
       c.scale(r.dir, 1);
       if (r.dragging) {
-        c.translate(0, -14 * s);
-        c.rotate(Math.sin(this.t * 14) * 0.12);
-        c.translate(0, 14 * s);
+        c.translate(0, -h * 0.45);
+        c.rotate(Math.sin(this.t * 14) * 0.14);
+        c.translate(0, h * 0.45);
       } else if (air) {
-        // Pitch nose up on ascent, level at apex, down on landing
-        const pitch = Math.max(-0.34, Math.min(0.28, -r.jumpVy / (520 * this.d)));
+        const pitch = Math.max(-0.32, Math.min(0.28, -r.jumpVy / (520 * this.d)));
         c.rotate(pitch);
+        c.scale(1.06, 0.96);
       } else if ((r.crouchTimer ?? 0) > 0) {
-        // Coiled crouch before launch
-        c.scale(1.09, 0.84);
+        c.scale(1.10, 0.84);
       } else if ((r.recoverTimer ?? 0) > 0) {
-        // Soft landing squash
         const sq = Math.max(0, Math.min(1, (r.recoverTimer ?? 0) / 0.28));
-        c.scale(1 + sq * 0.08, 1 - sq * 0.1);
-      }
-
-      // Fluffy layered bobtail
-      c.fillStyle = '#FFFFFF';
-      c.beginPath(); c.arc(-13.2 * s, -7.8 * s, 4.6 * s, 0, Math.PI * 2); c.arc(-15.2 * s, -9.2 * s, 2.8 * s, 0, Math.PI * 2); c.fill();
-
-      // Far hind foot & far forepaw
-      const kick = air ? Math.max(-0.35, Math.min(0.65, r.jumpVy / (180 * this.d))) : 0;
-      this.drawLimb2(c, -4 * s, -6 * s, 0.3 + kick, 5 * s, -0.7, 6.2 * s, 4.2 * s, 2.5 * s, coat.shade, coat.shade, coat.shade, 2.2 * s);
-
-      // Plump breathing torso
-      c.fillStyle = coat.body;
-      c.beginPath(); c.ellipse(-0.5 * s, -10 * s - breath * 0.4, 12.6 * s + breath * 0.3, 8.8 * s + breath * 0.4, -0.06, 0, Math.PI * 2); c.fill();
-
-      // Near muscular haunch + long hind foot
-      c.fillStyle = coat.shade;
-      c.beginPath(); c.ellipse(-5.2 * s, -7.6 * s, 7.6 * s, 6.4 * s, -0.22 + kick * 0.4, 0, Math.PI * 2); c.fill();
-      c.fillStyle = coat.body;
-      c.beginPath(); c.ellipse((-1 + kick * 4) * s, -2.5 * s, 6.4 * s, 2.5 * s, kick * 0.35, 0, Math.PI * 2); c.fill();
-
-      // Articulated forepaw
-      this.drawLimb2(c, 6.5 * s, -9 * s, 0.25 - kick * 0.5, 5.2 * s, -0.25, 4.5 * s, 3.2 * s, 2.2 * s, coat.body, coat.body, '#FFFFFF', 1.8 * s);
-
-      // Head + cheeks + whiskers
-      c.save();
-      c.translate(10 * s, -18 * s - breath * 0.4);
-      // Independent dual ears with velocity lag
-      for (const eOff of [-2.2, 2.4]) {
-        c.save();
-        c.translate((-2 + eOff) * s, -5.5 * s);
-        c.rotate(-0.24 + r.earTilt + (air ? -0.35 : 0) + (eOff > 0 ? 0.24 : -0.1) + Math.sin(this.t * 2.2 + eOff) * 0.06);
-        c.fillStyle = eOff < 0 ? coat.shade : coat.body;
-        c.beginPath(); c.ellipse(0, -8.2 * s, 3.2 * s, 9 * s, 0, 0, Math.PI * 2); c.fill();
-        c.fillStyle = coat.earInner;
-        c.beginPath(); c.ellipse(0, -8.2 * s, 1.55 * s, 5.8 * s, 0, 0, Math.PI * 2); c.fill();
-        c.restore();
-      }
-      c.fillStyle = coat.body;
-      c.beginPath(); c.ellipse(0.4 * s, 0, 7.8 * s, 6.8 * s, 0.06, 0, Math.PI * 2); c.fill();
-      c.fillStyle = 'rgba(255,255,255,0.45)';
-      c.beginPath(); c.ellipse(4.5 * s, 2.2 * s, 3.8 * s, 2.5 * s, 0, 0, Math.PI * 2); c.fill();
-      // Delicate whiskers
-      c.strokeStyle = 'rgba(255,255,255,0.65)'; c.lineWidth = 0.7 * s;
-      c.beginPath(); c.moveTo(6.5 * s, 1.2 * s); c.lineTo(12 * s, 0.4 * s); c.moveTo(6.5 * s, 2 * s); c.lineTo(11.6 * s, 3.2 * s); c.stroke();
-      // Blinking eye with specular glint & twitching pink nose
-      if (r.blinkTimer < 0.12) {
-        c.strokeStyle = coat.shade; c.lineWidth = 1.2 * s; c.beginPath(); c.moveTo(1.2 * s, -1.2 * s); c.lineTo(3.8 * s, -1.2 * s); c.stroke();
+        c.scale(1 + sq * 0.09, 1 - sq * 0.11);
       } else {
-        c.fillStyle = coat.eye; c.beginPath(); c.arc(2.5 * s, -1.2 * s, 1.6 * s, 0, Math.PI * 2); c.fill();
-        c.fillStyle = '#FFFFFF'; c.beginPath(); c.arc(2.1 * s, -1.7 * s, 0.5 * s, 0, Math.PI * 2); c.fill();
+        c.scale(1 + breath * 0.5, 1 + breath);
       }
-      const noseTwitch = Math.sin(this.t * 10 + r.coat) * 0.28 * s;
-      c.fillStyle = coat.nose; c.beginPath(); c.arc(7.4 * s, 1 * s + noseTwitch, 1.55 * s, 0, Math.PI * 2); c.fill();
-      c.restore();
+      drawRigRabbit(c, this.spRabbitImg, -w * 0.5, -h * 0.90, w, h, this.t * 10 + r.coat, air, this.t, r.coat);
       c.restore();
     }
   }
 
   private drawGardeners(c: CanvasRenderingContext2D) {
+    this.ensureMowerSprites();
+    const ready = (img: HTMLImageElement | null) => img && img.complete && img.naturalWidth > 0;
     for (const g of this.gardeners) {
-      const st = GARDENER_STYLES[g.style % GARDENER_STYLES.length];
+      const isWoman = (g.style % 2) === 1;
+      const img = isWoman ? this.spGardenerWomanImg : this.spGardenerManImg;
+      if (!ready(img)) continue;
       const gy = this.groundYAt(g.x);
       const y = gy - g.jumpY;
-      const s = g.size * 1.08;
+      const s = g.size * 1.15;
       const paused = (g.pauseTimer ?? 0) > 0;
       const walking = !paused && (g.phase !== 1 || g.mode === 2);
       const ph = g.stridePhase;
-      const bob = walking ? Math.abs(Math.sin(ph)) * 2.2 * s : Math.sin(this.t * 1.8 + g.style) * 0.45 * s;
-      const torsoLean = walking ? 0.09 : (g.phase === 1 && g.mode === 0 ? 0.13 : 0.02);
-      const lookTilt = g.lookTilt ?? 0;
+      const bob = walking ? Math.abs(Math.sin(ph)) * 3.0 * s : Math.sin(this.t * 2.0 + g.style) * 0.8 * s;
+      const swayRot = walking ? Math.sin(ph) * 0.055 : Math.sin(this.t * 1.6 + g.style) * 0.025;
+      const h = (isWoman ? 74 : 78) * s;
+      const w = h * (img!.naturalWidth / img!.naturalHeight);
 
       if (g.mode === 3 && g.phase === 1) {
         c.fillStyle = '#D9534F'; c.fillRect(g.x - 24 * s, gy - 3 * s, 48 * s, 6 * s);
         c.fillStyle = '#FAF8F5';
         for (let bx = -20; bx <= 16; bx += 10) c.fillRect(g.x + bx * s, gy - 3 * s, 5 * s, 6 * s);
-        c.fillStyle = '#B87E4E'; c.fillRect(g.x + g.dir * 12 * s, gy - 11 * s, 12 * s, 9 * s);
       }
 
       const shS = Math.max(0.35, Math.min(1, 1 - g.jumpY / (160 * this.d)));
-      c.fillStyle = `rgba(0, 0, 0, ${(0.2 * shS).toFixed(3)})`;
-      c.beginPath(); c.ellipse(g.x, gy + 2 * s, 12 * s * shS, 3 * s * shS, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = `rgba(0, 0, 0, ${(0.22 * shS).toFixed(3)})`;
+      c.beginPath();
+      c.ellipse(g.x, gy + 2 * s, 16 * s * shS, 3.6 * s * shS, 0, 0, Math.PI * 2);
+      c.fill();
 
       c.save();
       c.translate(g.x, y - bob);
       c.scale(g.dir, 1);
-
-      // Articulated 2-segment legs (back leg slightly darker for 3D depth)
-      const legA = walking ? Math.sin(ph) * 0.46 : 0.05;
-      const bend1 = walking ? Math.max(0, -Math.cos(ph)) * 0.56 : 0.06;
-      const bend2 = walking ? Math.max(0, Math.cos(ph)) * 0.56 : 0.06;
-      this.drawLimb2(c, -1.8 * s, -17 * s, -legA, 9 * s, -bend2, 8.6 * s, 4.9 * s, 3.8 * s, 'rgba(30,41,59,0.75)', st.overalls, '#292524', 3.2 * s);
-      this.drawLimb2(c, 1.8 * s, -17 * s, legA, 9 * s, -bend1, 8.6 * s, 5.2 * s, 4.1 * s, st.overalls, st.overalls, st.boot, 3.4 * s);
-
-      // Subtle boot sole glint on front foot
-      c.save();
-      c.translate(1.8 * s + Math.sin(legA) * 9 * s + Math.sin(legA - bend1) * 8.6 * s, -17 * s + Math.cos(legA) * 9 * s + Math.cos(legA - bend1) * 8.6 * s);
-      c.fillStyle = '#1C1917'; c.fillRect(-1.5 * s, 1.2 * s, 6.2 * s, 1.4 * s);
-      c.restore();
-
-      // Upper body group with natural forward lean
-      c.save();
-      c.translate(0, -17 * s);
-      c.rotate(torsoLean);
-
-      // Back swinging arm (slightly shaded)
-      const backArmA = walking ? legA * 0.68 : -0.14 + Math.sin(this.t * 1.6 + g.style) * 0.05;
-      this.drawLimb2(c, -2.5 * s, -13 * s, backArmA, 7.2 * s, 0.36, 6.5 * s, 3.7 * s, 2.9 * s, 'rgba(0,0,0,0.22)', st.skin, st.skin, 1.9 * s);
-
-      // Contoured tapered linen tunic + denim overalls with side shadow & pocket
-      c.fillStyle = st.tunic;
-      c.beginPath();
-      c.moveTo(-6.8 * s, -14.2 * s);
-      c.quadraticCurveTo(0, -16 * s, 6.8 * s, -14.2 * s);
-      c.lineTo(6.2 * s, -0.5 * s);
-      c.quadraticCurveTo(0, 1.2 * s, -6.2 * s, -0.5 * s);
-      c.closePath();
-      c.fill();
-      // Subtle back-side shading for volume
-      c.fillStyle = 'rgba(0,0,0,0.12)';
-      c.beginPath();
-      c.moveTo(-6.8 * s, -14.2 * s); c.lineTo(-1.2 * s, -14.6 * s);
-      c.lineTo(-1.2 * s, 0.4 * s); c.lineTo(-6.2 * s, -0.5 * s); c.closePath(); c.fill();
-
-      // Overalls bib + straps + stitched pocket + brass buttons
-      c.fillStyle = st.overalls;
-      c.beginPath();
-      c.moveTo(-6.4 * s, -3.5 * s); c.lineTo(6.4 * s, -3.5 * s);
-      c.lineTo(6.8 * s, 2.4 * s); c.quadraticCurveTo(0, 3.6 * s, -6.8 * s, 2.4 * s); c.closePath(); c.fill();
-      c.fillRect(-4.2 * s, -10.2 * s, 8.4 * s, 7.2 * s);
-      c.fillRect(-4.8 * s, -14.2 * s, 2.1 * s, 5.2 * s);
-      c.fillRect(2.7 * s, -14.2 * s, 2.1 * s, 5.2 * s);
-      // Pocket + seam
-      c.strokeStyle = 'rgba(255,255,255,0.28)'; c.lineWidth = 0.75 * s;
-      c.strokeRect(-2.2 * s, -8.2 * s, 4.4 * s, 3.4 * s);
-      c.fillStyle = '#EAB308';
-      c.beginPath(); c.arc(-3.6 * s, -9.8 * s, 0.85 * s, 0, Math.PI * 2); c.arc(3.6 * s, -9.8 * s, 0.85 * s, 0, Math.PI * 2); c.fill();
-
-      // Rounded shirt collar
-      c.fillStyle = 'rgba(255,255,255,0.4)';
-      c.beginPath(); c.ellipse(0, -14.6 * s, 4.2 * s, 1.4 * s, 0, 0, Math.PI * 2); c.fill();
-
-      // Neck with soft chin shadow
-      c.fillStyle = st.skin; c.fillRect(-2.1 * s, -18.8 * s, 4.2 * s, 4.8 * s);
-      c.fillStyle = 'rgba(120,53,15,0.18)'; c.fillRect(-2.1 * s, -18.8 * s, 4.2 * s, 1.5 * s);
-
-      // Sculpted profile head (slightly tilted naturally when idling/admiring)
-      c.save();
-      c.translate(0.4 * s, -23.8 * s);
-      c.rotate(lookTilt);
-
-      // Back hair volume peeking behind ear
-      c.fillStyle = '#4A2C1D';
-      c.beginPath(); c.ellipse(-3.6 * s, 0.8 * s, 4.8 * s, 6.2 * s, 0.15, 0, Math.PI * 2); c.fill();
-
-      // Face contour with sculpted jaw & subtle profile nose
-      c.fillStyle = st.skin;
-      c.beginPath();
-      c.arc(0, -0.6 * s, 7.2 * s, Math.PI * 0.78, Math.PI * 2.02);
-      c.lineTo(7.4 * s, 0.2 * s);
-      c.lineTo(8.5 * s, 1.5 * s); // nose tip
-      c.lineTo(7.2 * s, 2.2 * s);
-      c.quadraticCurveTo(6.6 * s, 5.6 * s, 2.2 * s, 6.6 * s);
-      c.quadraticCurveTo(-4.2 * s, 6.4 * s, -6.2 * s, 1.4 * s);
-      c.closePath();
-      c.fill();
-
-      // Ear
-      c.fillStyle = st.skin;
-      c.beginPath(); c.ellipse(-5.6 * s, 0.8 * s, 1.5 * s, 2.1 * s, -0.1, 0, Math.PI * 2); c.fill();
-      // Subtle cheek blush
-      c.fillStyle = 'rgba(235, 118, 130, 0.34)';
-      c.beginPath(); c.ellipse(4.4 * s, 2.4 * s, 1.8 * s, 1.2 * s, 0, 0, Math.PI * 2); c.fill();
-      // Gentle smile curve
-      c.strokeStyle = 'rgba(130, 58, 42, 0.55)'; c.lineWidth = 0.9 * s; c.lineCap = 'round';
-      c.beginPath(); c.moveTo(4.0 * s, 4.1 * s); c.quadraticCurveTo(5.6 * s, 4.5 * s, 6.6 * s, 3.8 * s); c.stroke();
-      // Expressive eyebrow + blinking eye with glint
-      c.strokeStyle = '#3B2314'; c.lineWidth = 0.95 * s;
-      c.beginPath(); c.moveTo(2.4 * s, -2.8 * s); c.quadraticCurveTo(4.2 * s, -3.5 * s, 5.8 * s, -2.8 * s); c.stroke();
-      if (g.blinkTimer < 0.14) {
-        c.strokeStyle = '#1E293B'; c.lineWidth = 1.05 * s;
-        c.beginPath(); c.moveTo(2.8 * s, -0.8 * s); c.lineTo(5.3 * s, -0.8 * s); c.stroke();
+      c.rotate(swayRot * 0.45 + (g.phase === 1 && g.mode === 0 ? 0.04 : 0));
+      if (isWoman) {
+        drawRigGardenerWoman(c, img, -w * 0.5, -h * 0.96, w, h, ph, walking, this.t);
       } else {
-        c.fillStyle = '#1E293B'; c.beginPath(); c.arc(4.2 * s, -0.8 * s, 1.15 * s, 0, Math.PI * 2); c.fill();
-        c.fillStyle = '#FFFFFF'; c.beginPath(); c.arc(3.8 * s, -1.2 * s, 0.35 * s, 0, Math.PI * 2); c.fill();
+        drawRigGardenerMan(c, img, -w * 0.5, -h * 0.96, w, h, ph, walking, g.phase === 1 && g.mode === 0, this.t);
       }
-
-      // Soft curved straw hat ribbon trailing gently downward
-      const ribSway = Math.sin(this.t * 3.8 + g.style) * 2.1 * s - (this.settings?.spring_wind ?? 35) * 0.05 * s;
-      c.strokeStyle = st.band; c.lineWidth = 2.1 * s; c.lineCap = 'round';
-      c.beginPath();
-      c.moveTo(-6.8 * s, -4.5 * s);
-      c.quadraticCurveTo(-10.5 * s + ribSway * 0.4, -1.0 * s, -11.5 * s + ribSway, 4.5 * s);
-      c.stroke();
-      // Woven straw sun hat with shaded brim underside
-      c.fillStyle = 'rgba(120, 80, 20, 0.28)';
-      c.beginPath(); c.ellipse(0, -4.0 * s, 14.2 * s, 3.2 * s, -0.05, 0, Math.PI * 2); c.fill();
-      c.fillStyle = st.hat;
-      c.beginPath(); c.ellipse(0, -4.6 * s, 14.5 * s, 3.2 * s, -0.05, 0, Math.PI * 2); c.fill();
-      c.beginPath(); c.arc(0, -4.6 * s, 7.6 * s, Math.PI, 0); c.fill();
-      c.fillStyle = st.band; c.fillRect(-7.5 * s, -6.4 * s, 15 * s, 2.0 * s);
-      c.restore(); // end head
-
-      // Articulated front arm + animated props
-      if (g.phase === 1 && g.mode === 0) {
-        const tilt = 0.2 + Math.sin(this.t * 3.2 + g.style) * 0.14;
-        this.drawLimb2(c, 2.4 * s, -12.6 * s, 0.46, 7.2 * s, 0.56, 6.2 * s, 3.8 * s, 3.1 * s, st.tunic, st.skin, st.skin, 2.0 * s);
-        c.save();
-        c.translate(13 * s, -5 * s);
-        c.rotate(tilt);
-        c.fillStyle = '#D97706'; c.fillRect(-4 * s, -4 * s, 10 * s, 9 * s);
-        c.strokeStyle = '#B45309'; c.lineWidth = 2.0 * s;
-        c.beginPath(); c.moveTo(6 * s, 0); c.lineTo(13 * s, -5 * s); c.stroke();
-        c.fillStyle = 'rgba(125,211,252,0.72)';
-        for (let k = 0; k < 3; k++) {
-          const dtDrop = ((this.t * 2.4 + k * 0.33) % 1);
-          c.beginPath(); c.arc(14 * s + dtDrop * 4 * s, -4 * s + dtDrop * 18 * s, 1.2 * s, 0, Math.PI * 2); c.fill();
+      // Gentle watering droplets when tending flowers
+      if (g.phase === 1 && g.mode === 0 && !isWoman) {
+        c.fillStyle = 'rgba(125,211,252,0.82)';
+        for (let k = 0; k < 4; k++) {
+          const dtDrop = (this.t * 2.2 + k * 0.25) % 1;
+          c.beginPath();
+          c.arc(w * 0.42 + dtDrop * 5 * s, -h * 0.36 + dtDrop * 20 * s, 1.4 * s, 0, Math.PI * 2);
+          c.fill();
         }
-        c.restore();
-      } else if (g.phase === 1 && g.mode === 2) {
-        const netSw = Math.sin(this.t * 4.2 + g.style) * 0.3;
-        this.drawLimb2(c, 2.4 * s, -12.6 * s, 0.65 + netSw * 0.5, 7.4 * s, -0.42, 6.4 * s, 3.8 * s, 3.1 * s, st.tunic, st.skin, st.skin, 2.0 * s);
-        c.save();
-        c.translate(10 * s, -8 * s);
-        c.rotate(netSw);
-        c.strokeStyle = '#8B5A2B'; c.lineWidth = 2.0 * s;
-        c.beginPath(); c.moveTo(0, 0); c.lineTo(18 * s, -20 * s); c.stroke();
-        c.strokeStyle = 'rgba(255, 255, 255, 0.86)'; c.lineWidth = 1.5 * s;
-        c.beginPath(); c.ellipse(21 * s, -23 * s, 6.2 * s, 4.2 * s, 0.4, 0, Math.PI * 2); c.stroke();
-        c.restore();
-      } else {
-        this.drawLimb2(c, 2.4 * s, -12.6 * s, walking ? -legA * 0.68 : 0.14 + Math.sin(this.t * 1.6 + g.style) * 0.05, 7.2 * s, 0.35, 6.5 * s, 3.8 * s, 3.1 * s, st.tunic, st.skin, st.skin, 2.0 * s);
       }
-
-      c.restore(); // end torso
       c.restore();
     }
   }
@@ -3337,226 +3174,325 @@ export class SpringEngine {
   }
 
   private drawLawnMower(c: CanvasRenderingContext2D) {
-    // Exhaust puffs
+    // 1. Warm exhaust steam & subtle smoke puffs (trailing behind & above stack)
     for (const sm of this.mower.smoke) {
-      const a = Math.max(0, 1 - sm.life / sm.maxLife) * 0.42;
-      c.fillStyle = `rgba(240, 245, 248, ${a.toFixed(3)})`;
+      const pLife = sm.life / sm.maxLife;
+      const fadeIn = Math.min(1, pLife / 0.14);
+      const fadeOut = Math.max(0, 1 - pLife);
+      const a = fadeIn * fadeOut * (sm.kind === 1 ? 0.34 : 0.44);
+      c.fillStyle = sm.kind === 1
+        ? `rgba(218, 224, 232, ${a.toFixed(3)})`
+        : `rgba(248, 250, 252, ${a.toFixed(3)})`;
       c.beginPath();
       c.arc(sm.x, sm.y, sm.r, 0, Math.PI * 2);
       c.fill();
+      if (pLife < 0.5) {
+        c.fillStyle = `rgba(255, 255, 255, ${(a * 0.42).toFixed(3)})`;
+        c.beginPath();
+        c.arc(sm.x - sm.r * 0.25, sm.y - sm.r * 0.25, sm.r * 0.5, 0, Math.PI * 2);
+        c.fill();
+      }
     }
-    // Fresh cut grass clippings spraying out of the chute
-    for (const cl of this.mower.clippings) {
-      const a = Math.max(0, 1 - cl.life / cl.maxLife);
-      c.save();
-      c.globalAlpha = a;
-      c.translate(cl.x, cl.y);
-      c.rotate(cl.rot);
-      c.strokeStyle = cl.col;
-      c.lineWidth = Math.max(1.2, 1.8 * this.d);
-      c.beginPath();
-      c.moveTo(-cl.len * 0.5, 0);
-      c.lineTo(cl.len * 0.5, 0);
-      c.stroke();
-      c.restore();
-    }
+
     if (!this.mower.active) return;
 
-    const s = this.d * 1.12;
+    this.ensureMowerSprites();
+    // Strict rule: never fall back to primitive geometric drawing if PNG assets are not ready
+    if (
+      !this.mowerBodyImg || !this.mowerBodyImg.complete || this.mowerBodyImg.naturalWidth === 0 ||
+      !this.mowerWheelRearImg || !this.mowerWheelRearImg.complete || this.mowerWheelRearImg.naturalWidth === 0 ||
+      !this.mowerWheelFrontImg || !this.mowerWheelFrontImg.complete || this.mowerWheelFrontImg.naturalWidth === 0
+    ) {
+      return;
+    }
+
+    const s = this.d * 1.48;
     const x = this.mower.x;
     const gy = this.groundYAt(x);
-    // Subtle terrain slope & realistic engine vibration
-    const slope = Math.atan2(this.groundYAt(x + 12 * this.d) - this.groundYAt(x - 12 * this.d), 24 * this.d);
-    const vib = Math.sin(this.t * 36) * 0.45 * s;
+    const slope = this.mower.smoothSlope;
+    const susp = this.mower.suspY;
+    const vib = Math.sin(this.t * 42) * 0.28 * s;
+    const chY = susp + vib;
 
-    // Ground contact shadow
-    c.fillStyle = 'rgba(0, 0, 0, 0.24)';
+    // Exact verified anchors on mower_body_drawn.png (1033x813, aspect 1.2706)
+    const bw = 152 * this.d;
+    const bh = bw / 1.2706;
+    const left = -bw * 0.5;
+    const top = -bh * 0.9877;
+    const rwX = left + 0.2735 * bw;
+    const rwY = top + 0.8223 * bh;
+    const rwR = 0.1302 * bw;
+    const rwDrawR = 0.1333 * bw; // slight tuck under crimson fender arch for zero seam
+    const fwX = left + 0.8320 * bw;
+    const fwY = top + 0.8635 * bh;
+    const fwR = 0.0987 * bw;
+    const fwDrawR = 0.1018 * bw; // slight tuck under front frame for zero seam
+    const hlX = left + 0.9051 * bw;
+    const hlY = top + 0.5542 * bh + chY;
+    const tlX = left + 0.1655 * bw;
+    const tlY = top + 0.6255 * bh + chY;
+    const suspTilt = Math.max(-0.036, Math.min(0.036, (this.mower.seatBounceY - susp) * 0.007));
+
+    // Soft ground contact shadow anchored directly to meadow contour
+    c.fillStyle = 'rgba(0, 0, 0, 0.26)';
     c.beginPath();
-    c.ellipse(x, gy + 2 * s, 30 * s, 4.8 * s, slope, 0, Math.PI * 2);
+    c.ellipse(x, gy + 2.4 * this.d, bw * 0.43, 5.2 * this.d, slope, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = 'rgba(0, 0, 0, 0.13)';
+    c.beginPath();
+    c.ellipse(x, gy + 3.2 * this.d, bw * 0.49, 7.5 * this.d, slope, 0, Math.PI * 2);
     c.fill();
 
     c.save();
-    c.translate(x, gy + vib);
+    c.translate(x, gy);
     c.rotate(slope);
     c.scale(this.mower.dir, 1);
 
-    // Warm headlight cone at dusk/night
-    if (this.nightF > 0.22 || this.duskF > 0.35) {
-      const glowA = Math.min(0.45, Math.max(this.nightF * 0.42, this.duskF * 0.22));
-      const cone = c.createLinearGradient(25 * s, -15 * s, 108 * s, -4 * s);
-      cone.addColorStop(0, `rgba(255, 240, 165, ${glowA.toFixed(3)})`);
-      cone.addColorStop(1, 'rgba(255, 240, 165, 0)');
-      c.fillStyle = cone;
+    // Dusk/night headlight light beam cone
+    if (this.nightF > 0.18 || this.duskF > 0.3) {
+      const glowA = Math.min(0.46, Math.max(this.nightF * 0.44, this.duskF * 0.24));
+      c.fillStyle = `rgba(255, 244, 178, ${(glowA * 0.38).toFixed(3)})`;
       c.beginPath();
-      c.moveTo(25 * s, -16 * s);
-      c.lineTo(108 * s, -30 * s);
-      c.lineTo(108 * s, 6 * s);
-      c.lineTo(25 * s, -11 * s);
+      c.moveTo(hlX, hlY - 4 * this.d);
+      c.lineTo(hlX + 128 * this.d, hlY - 26 * this.d);
+      c.lineTo(hlX + 128 * this.d, 10 * this.d);
+      c.lineTo(hlX, hlY + 4 * this.d);
+      c.closePath();
+      c.fill();
+      c.fillStyle = `rgba(255, 250, 210, ${(glowA * 0.54).toFixed(3)})`;
+      c.beginPath();
+      c.moveTo(hlX, hlY - 3 * this.d);
+      c.lineTo(hlX + 80 * this.d, hlY - 14 * this.d);
+      c.lineTo(hlX + 80 * this.d, 4 * this.d);
+      c.lineTo(hlX, hlY + 3 * this.d);
       c.closePath();
       c.fill();
     }
 
-    // Cutting deck underneath between wheels
-    c.fillStyle = '#2B3038';
-    c.beginPath();
-    c.roundRect(-14 * s, -9.5 * s, 28 * s, 6.2 * s, 2.2 * s);
-    c.fill();
-    c.fillStyle = '#4B5563';
-    c.fillRect(-12 * s, -9.5 * s, 24 * s, 1.8 * s);
+    // Animated hand-drawn grass & clover swoosh layers behind rear wheel & curling up behind basket
+    const sprayReady = this.mowerGrassSprayImg && this.mowerGrassSprayImg.complete && this.mowerGrassSprayImg.naturalWidth > 0;
+    const gsImg = sprayReady ? this.mowerGrassSprayImg! : null;
+    // 5 spotless hand-inked sprites inside mower_grass_spray_drawn.png (966x790) [u0, v0, uw, vh]
+    const clipSprites: readonly [number, number, number, number][] = [
+      [866 / 966, 191 / 790, 22 / 966, 44 / 790], // sprout blade
+      [901 / 966, 229 / 790, 29 / 966, 40 / 790], // meadow leaf
+      [429 / 966, 584 / 790, 30 / 966, 36 / 790], // 3-leaf clover
+      [24 / 966, 203 / 790, 22 / 966, 66 / 790],  // tall grass blade
+      [589 / 966, 505 / 790, 27 / 966, 35 / 790], // 4-leaf clover
+    ];
 
-    // Exhaust pipe
-    c.fillStyle = '#374151';
-    c.fillRect(15 * s, -31 * s, 2.8 * s, 10 * s);
-    c.fillRect(14 * s, -32 * s, 5.2 * s, 2.2 * s);
+    const drawBasketClipBatch = (frontPass: boolean) => {
+      if (!gsImg) return;
+      const iw = gsImg.naturalWidth;
+      const ih = gsImg.naturalHeight;
+      for (const cl of this.mower.clippings) {
+        if (cl.p < 0) continue;
+        const isFront = cl.p >= 0.28;
+        if (isFront !== frontPass) continue;
+        const tB = cl.p;
+        const inv = 1 - tB;
+        const ln = cl.lane;
+        const p0x = left + (0.045 + ln * 0.032) * bw;
+        const p0y = top + (0.80 + ln * 0.030) * bh;
+        const p1x = left + (-0.115 + ln * 0.040) * bw;
+        const p1y = top + (0.56 - ln * 0.050) * bh;
+        const p2x = left + (0.010 + ln * 0.042) * bw;
+        const p2y = top + (0.27 + ln * 0.035) * bh;
+        const p3x = left + (0.132 + ln * 0.038) * bw;
+        const p3y = top + (0.625 + ln * 0.015) * bh;
 
-    // Seated gardener (behind steering wheel)
-    const bounce = Math.sin(this.t * 11) * 0.7 * s;
-    c.save();
-    c.translate(-11 * s, -22 * s + bounce);
-    // Legs on footwell
-    c.strokeStyle = '#1E40AF';
-    c.lineWidth = 5.2 * s;
-    c.lineCap = 'round';
-    c.beginPath();
-    c.moveTo(0, 0);
-    c.lineTo(8 * s, 2 * s);
-    c.lineTo(11 * s, 9 * s);
-    c.stroke();
-    // Overalls torso
-    c.fillStyle = '#3B82F6';
-    c.beginPath();
-    c.roundRect(-6 * s, -15 * s, 11.5 * s, 16 * s, 4 * s);
-    c.fill();
-    // Plaid/sage shirt shoulder
-    c.fillStyle = '#FDE68A';
-    c.beginPath();
-    c.roundRect(-5 * s, -15 * s, 9.5 * s, 7 * s, 3 * s);
-    c.fill();
-    // Arm holding steering wheel
-    c.strokeStyle = '#FDE68A';
-    c.lineWidth = 3.8 * s;
-    c.beginPath();
-    c.moveTo(1.5 * s, -11 * s);
-    c.lineTo(12 * s, -7.5 * s);
-    c.stroke();
-    c.fillStyle = '#F3C7A3';
-    c.beginPath();
-    c.arc(12.5 * s, -7.5 * s, 2.2 * s, 0, Math.PI * 2);
-    c.fill();
-    // Head
-    c.fillStyle = '#F3C7A3';
-    c.beginPath();
-    c.arc(0, -21.5 * s, 6.2 * s, 0, Math.PI * 2);
-    c.fill();
-    // Eye & smile
-    c.fillStyle = '#1F2937';
-    c.beginPath();
-    c.arc(2.8 * s, -22 * s, 0.9 * s, 0, Math.PI * 2);
-    c.fill();
-    // Straw sun hat
-    c.fillStyle = '#EAB308';
-    c.beginPath();
-    c.ellipse(0, -25.2 * s, 10.5 * s, 2.3 * s, -0.05, 0, Math.PI * 2);
-    c.fill();
-    c.fillStyle = '#CA8A04';
-    c.beginPath();
-    c.arc(0, -25.8 * s, 5.8 * s, Math.PI, 0);
-    c.fill();
-    c.fillStyle = '#DC2626';
-    c.fillRect(-5.6 * s, -26.8 * s, 11.2 * s, 1.8 * s);
-    c.restore();
+        const bx = inv * inv * inv * p0x + 3 * inv * inv * tB * p1x + 3 * inv * tB * tB * p2x + tB * tB * tB * p3x;
+        const by = inv * inv * inv * p0y + 3 * inv * inv * tB * p1y + 3 * inv * tB * tB * p2y + tB * tB * tB * p3y;
+        const dx = 3 * inv * inv * (p1x - p0x) + 6 * inv * tB * (p2x - p1x) + 3 * tB * tB * (p3x - p2x);
+        const dy = 3 * inv * inv * (p1y - p0y) + 6 * inv * tB * (p2y - p1y) + 3 * tB * tB * (p3y - p2y);
+        const tang = Math.atan2(dy, dx);
 
-    // Seat backrest & base
-    c.fillStyle = '#1F2937';
-    c.beginPath();
-    c.roundRect(-21 * s, -26 * s, 5.5 * s, 11 * s, 2.2 * s);
-    c.fill();
-    c.beginPath();
-    c.roundRect(-21 * s, -17.5 * s, 13 * s, 4 * s, 1.8 * s);
-    c.fill();
+        const sp = clipSprites[cl.sprite];
+        const sx = sp[0] * iw;
+        const sy = sp[1] * ih;
+        const sw = sp[2] * iw;
+        const sh = sp[3] * ih;
+        const maxDim = Math.max(sw, sh);
+        const drawScale = (bw * 0.095 * cl.scale * (0.85 + Math.sin(tB * Math.PI) * 0.30)) / maxDim;
+        const dw = sw * drawScale;
+        const dh = sh * drawScale;
+        const fadeIn = Math.min(1, tB / 0.12);
+        const fadeOut = tB > 0.88 ? Math.max(0, (1 - tB) / 0.12) : 1;
 
-    // Rear grass-catcher bag (subtle green-charcoal canvas)
-    c.fillStyle = '#334155';
-    c.beginPath();
-    c.moveTo(-22 * s, -15 * s);
-    c.lineTo(-32 * s, -17 * s);
-    c.lineTo(-30 * s, -6 * s);
-    c.lineTo(-20 * s, -7 * s);
-    c.closePath();
-    c.fill();
+        c.save();
+        c.globalAlpha = Math.max(0, Math.min(1, fadeIn * fadeOut * 0.96));
+        c.translate(bx, by);
+        c.rotate(tang + cl.phase + tB * cl.spin + Math.sin(tB * 9 + cl.phase) * 0.25);
+        c.drawImage(gsImg, sx, sy, sw, sh, -dw * 0.5, -dh * 0.5, dw, dh);
+        c.restore();
+      }
+    };
 
-    // Classic red tractor chassis & curved hood
-    c.fillStyle = '#C81E1E';
-    c.beginPath();
-    c.moveTo(-21 * s, -14 * s);
-    c.lineTo(1 * s, -14 * s);
-    c.lineTo(4 * s, -21.5 * s);
-    c.lineTo(22 * s, -21 * s);
-    c.quadraticCurveTo(27 * s, -20.5 * s, 26.5 * s, -12 * s);
-    c.lineTo(25 * s, -8.5 * s);
-    c.lineTo(-21 * s, -8.5 * s);
-    c.closePath();
-    c.fill();
-    // Hood highlight & side grille vents
-    c.fillStyle = '#EF4444';
-    c.fillRect(5 * s, -20 * s, 17 * s, 3 * s);
-    c.fillStyle = '#FACC15';
-    c.fillRect(-19 * s, -13.2 * s, 44 * s, 1.8 * s);
-    c.fillStyle = '#1F2937';
-    for (let g = 0; g < 3; g++) {
-      c.fillRect((10 + g * 3.8) * s, -17 * s, 2 * s, 3.8 * s);
+    if (gsImg && this.mower.sprayAlpha > 0.03) {
+      // Low deck discharge swoosh behind rear wheel
+      const chX = left + 0.44 * bw;
+      const chYLocal = top + 0.90 * bh;
+      const gw = bw * 0.26;
+      const gh = gw / 1.2228;
+      for (let layer = 0; layer < 2; layer++) {
+        const ph = this.mower.sprayPhase + layer * 2.1;
+        const pulse = 0.5 + 0.5 * Math.sin(ph);
+        const layerAlpha = this.mower.sprayAlpha * (layer === 0 ? 0.42 + 0.32 * pulse : 0.26 + 0.30 * (1 - pulse));
+        const sc = (layer === 0 ? 0.84 : 0.72) + pulse * 0.14;
+        const shiftX = -gw * (0.76 + layer * 0.12) - pulse * 5 * this.d;
+        const shiftY = -gh * 0.72 - pulse * 2.4 * this.d;
+        c.save();
+        c.globalAlpha = Math.max(0, Math.min(1, layerAlpha));
+        c.translate(chX + shiftX, chYLocal + shiftY);
+        c.rotate(-0.14 + Math.sin(ph * 0.8) * 0.08);
+        c.scale(sc, sc);
+        c.drawImage(gsImg, -gw * 0.25, -gh * 0.15, gw, gh);
+        c.restore();
+      }
+
+      // Hero flipped grass wave curling UP behind the olive basket toward the top rim
+      const aw = bw * 0.348;
+      const ah = aw / 1.2228;
+      for (let layer = 0; layer < 2; layer++) {
+        const ph = this.mower.sprayPhase * 1.1 + layer * 2.6;
+        const pulse = 0.5 + 0.5 * Math.sin(ph);
+        const layerAlpha = this.mower.sprayAlpha * (layer === 0 ? 0.50 + 0.38 * pulse : 0.32 + 0.34 * (1 - pulse));
+        const sc = (layer === 0 ? 0.96 : 0.88) + pulse * 0.10;
+        const liftY = -pulse * 3.8 * this.d;
+        const swayX = (-0.116 - layer * 0.012) * bw - pulse * 1.6 * this.d;
+        c.save();
+        c.globalAlpha = Math.max(0, Math.min(1, layerAlpha));
+        c.translate(left + swayX + aw * 0.5, top + 0.382 * bh + liftY + ah * 0.5);
+        c.rotate(Math.sin(ph * 0.9) * 0.055 + 0.04);
+        c.scale(-sc, sc);
+        c.drawImage(gsImg, -aw * 0.5, -ah * 0.5, aw, ah);
+        c.restore();
+      }
     }
 
-    // Steering column & wheel
-    c.strokeStyle = '#111827';
-    c.lineWidth = 2.4 * s;
-    c.beginPath();
-    c.moveTo(4 * s, -19 * s);
-    c.lineTo(1 * s, -29.5 * s);
-    c.stroke();
-    c.lineWidth = 2.2 * s;
-    c.beginPath();
-    c.moveTo(-2.5 * s, -30.5 * s);
-    c.lineTo(4.2 * s, -28.2 * s);
-    c.stroke();
+    // Back-pass flying hand-drawn clippings emerging behind rear wheel / canvas bag
+    drawBasketClipBatch(false);
 
-    // Front headlight bulb
-    c.fillStyle = this.nightF > 0.2 ? '#FEF08A' : '#FFFBEB';
-    c.beginPath();
-    c.arc(26.2 * s, -15.5 * s, 2.3 * s, 0, Math.PI * 2);
-    c.fill();
+    // 2. Rotating high-detail rear & front wheels strictly synced to ground travel
+    c.save();
+    c.translate(rwX, rwY);
+    c.rotate(this.mower.wheelAngle);
+    c.drawImage(this.mowerWheelRearImg, -rwDrawR, -rwDrawR, rwDrawR * 2, rwDrawR * 2);
+    c.restore();
 
-    // Treaded wheels strictly coupled to ground distance
-    const drawWheel = (wx: number, wy: number, wr: number, ang: number) => {
+    c.save();
+    c.translate(fwX, fwY);
+    c.rotate(this.mower.wheelAngle * (rwR / fwR));
+    c.drawImage(this.mowerWheelFrontImg, -fwDrawR, -fwDrawR, fwDrawR * 2, fwDrawR * 2);
+    c.restore();
+
+    // 3. Hand-drawn gardener & classic red tractor body on spring suspension + basket grass entry
+    c.save();
+    c.translate(0, chY);
+    c.rotate(suspTilt);
+    c.drawImage(this.mowerBodyImg, left, top, bw, bh);
+
+    // 3a. Fresh hand-drawn cut grass mound peeking inside the olive basket cavity
+    if (gsImg && this.mower.basketFill > 0.05) {
       c.save();
-      c.translate(wx, wy);
-      c.rotate(ang);
-      c.fillStyle = '#18181B';
       c.beginPath();
-      c.arc(0, 0, wr, 0, Math.PI * 2);
-      c.fill();
-      c.fillStyle = '#EAB308';
-      c.beginPath();
-      c.arc(0, 0, wr * 0.56, 0, Math.PI * 2);
-      c.fill();
-      c.fillStyle = '#3F3F46';
-      c.beginPath();
-      c.arc(0, 0, wr * 0.22, 0, Math.PI * 2);
-      c.fill();
-      // Tire tread notches so rotation is unmistakably visible
-      c.strokeStyle = '#71717A';
-      c.lineWidth = 1.3 * s;
-      for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * Math.PI * 2;
-        c.beginPath();
-        c.moveTo(Math.cos(a) * wr * 0.62, Math.sin(a) * wr * 0.62);
-        c.lineTo(Math.cos(a) * wr * 0.94, Math.sin(a) * wr * 0.94);
-        c.stroke();
-      }
+      c.moveTo(left + 0.056 * bw, top + 0.563 * bh);
+      c.lineTo(left + 0.110 * bw, top + 0.534 * bh);
+      c.lineTo(left + 0.145 * bw, top + 0.547 * bh);
+      c.lineTo(left + 0.228 * bw, top + 0.585 * bh);
+      c.lineTo(left + 0.180 * bw, top + 0.595 * bh);
+      c.lineTo(left + 0.157 * bw, top + 0.612 * bh);
+      c.lineTo(left + 0.103 * bw, top + 0.590 * bh);
+      c.closePath();
+      c.clip();
+      const fillBob = Math.sin(this.mower.sprayPhase * 1.6) * this.mower.sprayAlpha * 1.6 * this.d;
+      const fillRise = this.mower.basketFill * 0.036 * bh;
+      const mw = bw * 0.20;
+      const mh = mw * (0.29 / 0.46);
+      c.globalAlpha = Math.min(0.95, 0.45 + this.mower.basketFill * 0.5);
+      c.drawImage(
+        gsImg,
+        gsImg.naturalWidth * 0.34,
+        gsImg.naturalHeight * 0.69,
+        gsImg.naturalWidth * 0.46,
+        gsImg.naturalHeight * 0.29,
+        left + 0.042 * bw,
+        top + 0.555 * bh - fillRise + fillBob,
+        mw,
+        mh
+      );
       c.restore();
-    };
-    drawWheel(-14.5 * s, -8.5 * s, 8.6 * s, this.mower.wheelAngle);
-    drawWheel(18 * s, -6.2 * s, 6.2 * s, this.mower.wheelAngle * (8.6 / 6.2));
+    }
+
+    // 3b. Over-the-top grass wave crest & flying blades/clovers plunging cleanly BEHIND the front basket lip
+    if (gsImg && (this.mower.sprayAlpha > 0.03 || this.mower.clippings.some((cl) => cl.p >= 0.28))) {
+      c.save();
+      c.beginPath();
+      c.moveTo(left - 0.42 * bw, top - 0.35 * bh);
+      c.lineTo(left + 0.36 * bw, top - 0.35 * bh);
+      c.lineTo(left + 0.36 * bw, top + 0.585 * bh);
+      c.lineTo(left + 0.228 * bw, top + 0.585 * bh);
+      c.lineTo(left + 0.180 * bw, top + 0.595 * bh);
+      c.lineTo(left + 0.157 * bw, top + 0.612 * bh);
+      c.lineTo(left + 0.103 * bw, top + 0.590 * bh);
+      c.lineTo(left + 0.056 * bw, top + 0.563 * bh);
+      c.lineTo(left + 0.044 * bw, top + 0.565 * bh);
+      c.lineTo(left + 0.031 * bw, top + 0.664 * bh);
+      c.lineTo(left + 0.010 * bw, top + 0.850 * bh);
+      c.lineTo(left - 0.42 * bw, top + 0.850 * bh);
+      c.closePath();
+      c.clip();
+
+      if (this.mower.sprayAlpha > 0.03) {
+        const cw = bw * 0.329;
+        const ch = cw / 1.2228;
+        const ph = this.mower.sprayPhase * 1.1;
+        const pulse = 0.5 + 0.5 * Math.sin(ph);
+        const crestAlpha = this.mower.sprayAlpha * (0.68 + 0.30 * pulse);
+        const liftY = -pulse * 3.0 * this.d;
+        c.save();
+        c.globalAlpha = Math.max(0, Math.min(1, crestAlpha));
+        c.translate(left - 0.097 * bw + cw * 0.5, top + 0.386 * bh + liftY + ch * 0.5);
+        c.rotate(Math.sin(ph * 0.9) * 0.05 + 0.05);
+        c.scale(-0.96 - pulse * 0.07, 0.96 + pulse * 0.07);
+        // Only draw upper arching crest portion (top 66% of image) so it arcs over & drops into the opening
+        c.drawImage(
+          gsImg,
+          0,
+          0,
+          gsImg.naturalWidth,
+          gsImg.naturalHeight * 0.66,
+          -cw * 0.5,
+          -ch * 0.5,
+          cw,
+          ch * 0.66
+        );
+        c.restore();
+      }
+
+      // Front-pass hand-drawn grass blades, leaves & clovers arching over rim and disappearing inside basket
+      drawBasketClipBatch(true);
+      c.restore();
+    }
+
+    c.restore();
+
+    // Subtle dusk/night headlight lens & ruby rear taillight glow
+    if (this.nightF > 0.16 || this.duskF > 0.28) {
+      const bulbA = Math.min(0.85, Math.max(this.nightF * 0.85, this.duskF * 0.45));
+      c.fillStyle = `rgba(255, 248, 196, ${bulbA.toFixed(3)})`;
+      c.beginPath();
+      c.arc(hlX + 1.5 * this.d, hlY, 3.6 * this.d, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = `rgba(255, 70, 70, ${(bulbA * 0.72).toFixed(3)})`;
+      c.beginPath();
+      c.arc(tlX, tlY, 3.8 * this.d, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = `rgba(255, 160, 160, ${(bulbA * 0.55).toFixed(3)})`;
+      c.beginPath();
+      c.arc(tlX, tlY, 1.9 * this.d, 0, Math.PI * 2);
+      c.fill();
+    }
 
     c.restore();
   }

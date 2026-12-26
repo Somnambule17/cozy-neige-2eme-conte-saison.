@@ -101,15 +101,33 @@ class SpringEngine {
     // Growing grass field (0 = freshly mowed, 1 = tall lush)
     private val grassHeights = FloatArray(84) { i -> 0.42f + ((i * 37) % 100) / 260f }
     private var mowerActive = false
-    private var mowerX = -120f
+    private var mowerX = -180f
     private var mowerDir = 1f
+    private var mowerSpeedCurr = 0f
     private var mowerWheelAng = 0f
-    private var mowerCooldown = 9f
-    private var mowerChuteTimer = 0f
+    private var mowerCooldown = 1.5f
     private var mowerSmokeTimer = 0f
-    private class MowerClip(var x: Float, var y: Float, var vx: Float, var vy: Float, var len: Float, var rot: Float, var life: Float, var maxLife: Float, var col: Int)
-    private class MowerSmoke(var x: Float, var y: Float, var vx: Float, var vy: Float, var r: Float, var life: Float, var maxLife: Float)
-    private val mowerClips = ArrayList<MowerClip>()
+    private var mowerBodyBmp: Bitmap? = null
+    private var mowerWheelRearBmp: Bitmap? = null
+    private var mowerWheelFrontBmp: Bitmap? = null
+    private var mowerGrassSprayBmp: Bitmap? = null
+    private var mowerSmoothSlope = 0f
+    private var mowerPrevSlope = 0f
+    private var mowerSuspY = 0f
+    private var mowerSuspVy = 0f
+    private var mowerSeatY = 0f
+    private var mowerSeatVy = 0f
+    private var mowerSprayAlpha = 0f
+    private var mowerSprayPhase = 0f
+    private var mowerBasketFill = 0f
+    private var mowerClipSpawnAcc = 0f
+    private class MowerClip(var p: Float = -1f, var speed: Float = 1.5f, var lane: Float = 0f, var sprite: Int = 0, var scale: Float = 1f, var spin: Float = 0f, var phase: Float = 0f)
+    private val mowerClippings = Array(18) { MowerClip() }
+    private val mowerClipU0 = floatArrayOf(866f / 966f, 901f / 966f, 429f / 966f, 24f / 966f, 589f / 966f)
+    private val mowerClipV0 = floatArrayOf(191f / 790f, 229f / 790f, 584f / 790f, 203f / 790f, 505f / 790f)
+    private val mowerClipUW = floatArrayOf(22f / 966f, 29f / 966f, 30f / 966f, 22f / 966f, 27f / 966f)
+    private val mowerClipVH = floatArrayOf(44f / 790f, 40f / 790f, 36f / 790f, 66f / 790f, 35f / 790f)
+    private class MowerSmoke(var x: Float, var y: Float, var vx: Float, var vy: Float, var r: Float, var life: Float, var maxLife: Float, var kind: Int)
     private val mowerSmoke = ArrayList<MowerSmoke>()
 
     // Touch
@@ -267,6 +285,36 @@ class SpringEngine {
         bgBmp = bmp
     }
 
+    private var spRabbitBmp: Bitmap? = null
+    private var spFrogBmp: Bitmap? = null
+    private var spDuckMomBmp: Bitmap? = null
+    private var spDucklingBmp: Bitmap? = null
+    private var spGardenerManBmp: Bitmap? = null
+    private var spGardenerWomanBmp: Bitmap? = null
+    private var spBirdBlueBmp: Bitmap? = null
+    private var spBirdRobinBmp: Bitmap? = null
+
+    fun setMowerSprites(body: Bitmap?, wheelRear: Bitmap?, wheelFront: Bitmap?, grassSpray: Bitmap? = null) {
+        mowerBodyBmp = body
+        mowerWheelRearBmp = wheelRear
+        mowerWheelFrontBmp = wheelFront
+        mowerGrassSprayBmp = grassSpray
+    }
+
+    fun setSpringSprites(
+        rabbit: Bitmap?, frog: Bitmap?, duckMom: Bitmap?, duckling: Bitmap?,
+        gardenerMan: Bitmap?, gardenerWoman: Bitmap?, birdBlue: Bitmap?, birdRobin: Bitmap?
+    ) {
+        spRabbitBmp = rabbit
+        spFrogBmp = frog
+        spDuckMomBmp = duckMom
+        spDucklingBmp = duckling
+        spGardenerManBmp = gardenerMan
+        spGardenerWomanBmp = gardenerWoman
+        spBirdBlueBmp = birdBlue
+        spBirdRobinBmp = birdRobin
+    }
+
     fun setBatterySaver(active: Boolean) {
         batterySaver = active
     }
@@ -396,9 +444,25 @@ class SpringEngine {
     fun triggerLawnMower() {
         if (w == 0 || mowerActive) return
         mowerDir = if (Random.nextFloat() < 0.5f) 1f else -1f
-        mowerX = if (mowerDir > 0f) -76f * d else w + 76f * d
+        mowerX = if (mowerDir > 0f) -125f * d else w + 125f * d
+        mowerSpeedCurr = 0f
         mowerActive = true
         mowerCooldown = 18f
+        mowerSuspY = 0f
+        mowerSuspVy = 0f
+        mowerSeatY = 0f
+        mowerSeatVy = 0f
+        mowerSprayAlpha = 0f
+        mowerSprayPhase = 0f
+        mowerBasketFill = 0.25f
+        mowerClipSpawnAcc = 0f
+        for (cl in mowerClippings) cl.p = -1f
+        val initSlope = kotlin.math.atan2(
+            (groundYAt(mowerX + 28f * d) - groundYAt(mowerX - 28f * d)).toDouble(),
+            (56f * d).toDouble()
+        ).toFloat()
+        mowerSmoothSlope = initSlope
+        mowerPrevSlope = initSlope
     }
 
     fun triggerButterflyBurst() {
@@ -1499,77 +1563,139 @@ class SpringEngine {
         }
         avgGrass /= grassHeights.size
 
-        // Ride-on lawn mower update
+        // Ride-on classic red tractor lawn mower update
         if (mowerOn && !mowerActive) {
             mowerCooldown -= dt
             if (mowerCooldown <= 0f && avgGrass > 0.56f) triggerLawnMower()
         }
         if (mowerActive) {
-            val speed = (14f + (mowerSpeed / 100f) * 40f) * d
-            val moveDx = mowerDir * speed * dt
-            mowerX += moveDx
-            mowerWheelAng += abs(moveDx) / max(1f, 8.5f * d)
+            val spdNorm = mowerSpeed.coerceIn(0f, 100f) / 100f
+            val baseSpeed = (16f + spdNorm * 42f) * d
+            val bw = 152f * d
+            val bh = bw / 1.2706f
+            val s = d * 1.48f
+            val rwR = bw * 0.1302f
 
-            val deckHalf = 20f * d
+            // Smoothly filtered terrain slope between axles
             val gy = groundYAt(mowerX)
+            val rawSlope = kotlin.math.atan2(
+                (groundYAt(mowerX + 26f * s) - groundYAt(mowerX - 26f * s)).toDouble(),
+                (52f * s).toDouble()
+            ).toFloat()
+            val clampedSlope = rawSlope.coerceIn(-0.26f, 0.26f)
+            mowerSmoothSlope += (clampedSlope - mowerSmoothSlope) * min(1f, dt * 6.5f)
+
+            // Gentle progressive acceleration & deceleration
+            val slopeFactor = 1f + (mowerSmoothSlope * mowerDir * 0.9f).coerceIn(-0.18f, 0.14f)
+            val exitDist = if (mowerDir > 0f) w + 135f * d - mowerX else mowerX + 135f * d
+            val exitSlow = if (exitDist < 90f * d) max(0.55f, exitDist / (90f * d)) else 1f
+            val targetSpeed = baseSpeed * slopeFactor * exitSlow
+            val accelRate = if (targetSpeed > mowerSpeedCurr) 1.85f else 2.3f
+            mowerSpeedCurr += (targetSpeed - mowerSpeedCurr) * min(1f, dt * accelRate)
+
+            val moveDx = mowerDir * mowerSpeedCurr * dt
+            mowerX += moveDx
+            // Couple rear wheel rotation strictly to ground distance using exact HD tire radius
+            mowerWheelAng += abs(moveDx) / max(1f, rwR)
+
+            // Gentle damped spring suspension reacting to slope changes & subtle turf bumps
+            val slopeDelta = clampedSlope - mowerPrevSlope
+            mowerPrevSlope = clampedSlope
+            val bumpImpulse = (sin(mowerX * 0.042f) * 0.78f + sin(mowerX * 0.105f) * 0.45f) * (0.45f + spdNorm * 0.75f) * s
+            mowerSuspVy += (slopeDelta * 300f * s + bumpImpulse * 14f - mowerSuspY * 140f - mowerSuspVy * 12f) * dt
+            mowerSuspY = (mowerSuspY + mowerSuspVy * dt).coerceIn(-3.2f * s, 3.2f * s)
+
+            // Secondary delayed body tilt/settle over suspension
+            mowerSeatVy += ((mowerSuspY - mowerSeatY) * 85f - mowerSeatVy * 8.2f) * dt
+            mowerSeatY = (mowerSeatY + mowerSeatVy * dt).coerceIn(-3.8f * s, 3.8f * s)
+
+            val deckHalf = bw * 0.27f
             var cutAny = false
             for (i in grassHeights.indices) {
                 val gx = (i.toFloat() / (grassHeights.size - 1)) * w
                 if (abs(gx - mowerX) <= deckHalf && grassHeights[i] > 0.14f) {
                     cutAny = true
-                    grassHeights[i] = 0.08f + Random.nextFloat() * 0.06f
+                    grassHeights[i] = 0.06f + Random.nextFloat() * 0.05f
                 }
             }
-            mowerChuteTimer -= dt
-            if (cutAny && mowerChuteTimer <= 0f && mowerClips.size < 42) {
-                mowerChuteTimer = 0.055f
-                repeat(2) {
-                    mowerClips.add(
-                        MowerClip(
-                            mowerX - mowerDir * 8f * d,
-                            gy - 4f * d,
-                            (-mowerDir * (38f + Random.nextFloat() * 38f) + (Random.nextFloat() - 0.5f) * 18f) * d,
-                            -(48f + Random.nextFloat() * 52f) * d,
-                            (2.6f + Random.nextFloat() * 2.8f) * d,
-                            Random.nextFloat() * 180f,
-                            0f,
-                            0.45f + Random.nextFloat() * 0.35f,
-                            if (Random.nextFloat() < 0.5f) Color.rgb(89, 193, 91) else Color.rgb(62, 154, 68)
-                        )
-                    )
+
+            // Smooth painted botanical grass-spray layer fade & organic time-based oscillation
+            val speedRatio = min(1f, mowerSpeedCurr / max(1f, 22f * d))
+            val targetSpray = if (cutAny) 0.92f * speedRatio else 0f
+            val sprayEase = if (cutAny) 7.5f else 3.2f
+            mowerSprayAlpha += (targetSpray - mowerSprayAlpha) * min(1f, dt * sprayEase)
+            mowerSprayPhase += dt * (4.2f + spdNorm * 4.5f)
+
+            // Accumulate fresh grass fill inside the rear basket while cutting
+            val targetFill = if (cutAny) min(1f, mowerBasketFill + dt * 0.28f) else mowerBasketFill
+            mowerBasketFill += (targetFill - mowerBasketFill) * min(1f, dt * 3.0f)
+
+            // Spawn pooled hand-drawn grass blades, leaves & clovers arcing over the basket rim
+            if (cutAny && speedRatio > 0.12f) {
+                mowerClipSpawnAcc += dt * (11.5f + spdNorm * 8.5f)
+                while (mowerClipSpawnAcc >= 1f) {
+                    mowerClipSpawnAcc -= 1f
+                    for (cl in mowerClippings) {
+                        if (cl.p < 0f) {
+                            cl.p = 0f
+                            cl.speed = (1.18f + Random.nextFloat() * 0.62f) * (0.85f + speedRatio * 0.35f)
+                            cl.lane = Random.nextFloat() * 2f - 1f
+                            cl.sprite = Random.nextInt(5)
+                            cl.scale = 0.8f + Random.nextFloat() * 0.45f
+                            cl.spin = (Random.nextFloat() * 2f - 1f) * 5.2f
+                            cl.phase = Random.nextFloat() * (Math.PI.toFloat() * 2f)
+                            break
+                        }
+                    }
                 }
             }
+
+            // Warm exhaust steam puffs straight from curved chrome exhaust exit
+            val spriteLeft = -bw * 0.5f
+            val spriteTop = -bh * 0.9877f
+            val cosS = cos(mowerSmoothSlope)
+            val sinS = sin(mowerSmoothSlope)
             mowerSmokeTimer -= dt
-            if (mowerSmokeTimer <= 0f && mowerSmoke.size < 16) {
-                mowerSmokeTimer = 0.24f
+            if (mowerSmokeTimer <= 0f && mowerSmoke.size < 22) {
+                mowerSmokeTimer = max(0.13f, 0.24f - spdNorm * 0.09f)
+                val exLocalX = (spriteLeft + 0.7212f * bw) * mowerDir
+                val exLocalY = spriteTop + 0.1685f * bh + mowerSuspY
+                val worldExX = mowerX + exLocalX * cosS - exLocalY * sinS
+                val worldExY = gy + exLocalX * sinS + exLocalY * cosS
                 mowerSmoke.add(
                     MowerSmoke(
-                        mowerX + mowerDir * 18f * d,
-                        gy - 26f * d,
-                        (-mowerDir * 8f + wind * 0.25f) * d,
-                        -(20f + Random.nextFloat() * 10f) * d,
-                        (2.8f + Random.nextFloat() * 1.4f) * d,
+                        worldExX, worldExY,
+                        (-mowerDir * (9f + Random.nextFloat() * 8f) + wind * 0.28f) * d,
+                        -(22f + Random.nextFloat() * 14f) * d,
+                        (2.8f + Random.nextFloat() * 1.9f) * d,
                         0f,
-                        0.9f + Random.nextFloat() * 0.45f
+                        0.85f + Random.nextFloat() * 0.55f,
+                        if (Random.nextFloat() < 0.35f) 1 else 0
                     )
                 )
             }
-            if ((mowerDir > 0f && mowerX > w + 92f * d) || (mowerDir < 0f && mowerX < -92f * d)) {
+            if ((mowerDir > 0f && mowerX > w + 135f * d) || (mowerDir < 0f && mowerX < -135f * d)) {
                 mowerActive = false
+                mowerSpeedCurr = 0f
+                mowerSprayAlpha = 0f
+                mowerClipSpawnAcc = 0f
+                for (cl in mowerClippings) cl.p = -1f
                 mowerCooldown = 16f + Random.nextFloat() * 12f
             }
         }
-        var ci = mowerClips.size - 1
-        while (ci >= 0) {
-            val cl = mowerClips[ci]
-            cl.life += dt; cl.x += cl.vx * dt; cl.y += cl.vy * dt; cl.vy += 240f * d * dt; cl.rot += 380f * dt
-            if (cl.life >= cl.maxLife) mowerClips.removeAt(ci)
-            ci--
+        for (cl in mowerClippings) {
+            if (cl.p >= 0f) {
+                cl.p += dt * cl.speed
+                if (cl.p >= 1f) cl.p = -1f
+            }
         }
         var smi = mowerSmoke.size - 1
         while (smi >= 0) {
             val sm = mowerSmoke[smi]
-            sm.life += dt; sm.x += sm.vx * dt; sm.y += sm.vy * dt; sm.r += 3.5f * d * dt
+            sm.life += dt; sm.x += sm.vx * dt; sm.y += sm.vy * dt
+            sm.vx += (wind * 0.22f * d - sm.vx * 0.9f) * dt
+            sm.vy -= 4f * d * dt
+            sm.r += 4.2f * d * dt
             if (sm.life >= sm.maxLife) mowerSmoke.removeAt(smi)
             smi--
         }
@@ -1799,21 +1925,57 @@ class SpringEngine {
         c.drawPath(path, p)
         p.shader = null
 
-        // Dynamic growing grass blades (cut low behind the ride-on lawn mower!)
+        // Dynamic growing grass blades + high-contrast freshly mowed turf strip
         val windAmt = windSetting / 100f + gustBoost * 0.8f
         val baseGrassCol = if (nightF > 0.5f) Color.rgb(47, 111, 73) else Color.rgb(61, 164, 73)
         val tallGrassCol = if (nightF > 0.5f) Color.rgb(60, 138, 90) else Color.rgb(88, 196, 86)
+        val mowedDarkCol = if (nightF > 0.5f) Color.rgb(27, 75, 46) else Color.rgb(38, 122, 55)
+        val mowedLightCol = if (nightF > 0.5f) Color.rgb(39, 104, 63) else Color.rgb(95, 211, 94)
+        val mowedEdgeCol = if (nightF > 0.5f) Color.rgb(67, 143, 92) else Color.rgb(155, 240, 138)
+        val gCount = grassHeights.size
+        val cellW = w.toFloat() / (gCount - 1)
+
+        // Draw contrasted manicured turf strip along freshly cut cells
+        for (i in 0 until gCount - 1) {
+            val gh = (grassHeights[i] + grassHeights[i + 1]) * 0.5f
+            if (gh < 0.34f) {
+                val strength = ((0.34f - gh) / 0.22f).coerceIn(0f, 1f)
+                val x0 = i * cellW
+                val x1 = x0 + cellW + 1f
+                val y0 = groundYAt(x0)
+                val y1 = groundYAt(x1)
+                val depth = (6.5f + strength * 7.5f) * d
+                val stripeEven = ((i / 2) % 2) == 0
+                val fillCol = if (stripeEven) mowedDarkCol else mowedLightCol
+                val fillAlpha = (strength * (if (nightF > 0.5f) 158f else 199f)).toInt().coerceIn(0, 220)
+                p.style = Paint.Style.FILL
+                p.color = Color.argb(fillAlpha, Color.red(fillCol), Color.green(fillCol), Color.blue(fillCol))
+                path.reset()
+                path.moveTo(x0, y0 - 1.2f * d)
+                path.lineTo(x1, y1 - 1.2f * d)
+                path.lineTo(x1, y1 + depth)
+                path.lineTo(x0, y0 + depth)
+                path.close()
+                c.drawPath(path, p)
+
+                val edgeAlpha = (strength * (if (nightF > 0.5f) 92f else 174f)).toInt().coerceIn(0, 200)
+                p.style = Paint.Style.STROKE
+                p.strokeWidth = max(1.2f, 2.0f * d)
+                p.color = Color.argb(edgeAlpha, Color.red(mowedEdgeCol), Color.green(mowedEdgeCol), Color.blue(mowedEdgeCol))
+                c.drawLine(x0, y0 - 0.8f * d, x1, y1 - 0.8f * d, p)
+            }
+        }
+
         p.style = Paint.Style.STROKE
         p.strokeCap = Paint.Cap.ROUND
-        val gCount = grassHeights.size
         for (i in 0 until gCount) {
-            val gx = (i.toFloat() / (gCount - 1)) * w
+            val gx = i * cellW
             val gy = groundYAt(gx)
             val gh = grassHeights[i]
-            val bladeH = (3.4f + gh * 19.5f + (i % 3) * 1.4f * gh) * d
+            val bladeH = (2.8f + gh * 20.5f + (i % 3) * 1.5f * gh) * d
             val sway = sin(t * (2.2f + (i % 5) * 0.14f) + i * 0.65f) * (2.2f + 9f * windAmt) * gh * d
-            p.color = if (gh > 0.55f) tallGrassCol else baseGrassCol
-            p.strokeWidth = max(1.2f, (1.55f + gh * 0.85f) * d)
+            p.color = if (gh < 0.24f) (if (i % 2 == 0) mowedDarkCol else mowedLightCol) else if (gh > 0.55f) tallGrassCol else baseGrassCol
+            p.strokeWidth = max(1.2f, (1.5f + gh * 0.88f) * d)
             path.reset()
             path.moveTo(gx, gy + 2f * d)
             path.quadTo(gx + sway * 0.4f, gy - bladeH * 0.55f, gx + sway, gy - bladeH)
@@ -1890,116 +2052,66 @@ class SpringEngine {
             }
         }
 
-        // Ducks with wake, paddling orange webbed feet, S-neck, speculum & blinking eyes
+        // Ducks with water wake + hand-drawn PNG sprites (zero geometric fallbacks)
         for (dk in ducks) {
             if (!dk.alive) continue
-            val bob = sin(dk.phase) * 1.8f * d
             val isMom = dk.isMother
-            val ds = if (isMom) d * 0.98f else d * 0.58f
-            val paddle = sin(t * 7f + dk.phase)
-            // Water wake ellipse
+            val bmp = if (isMom) spDuckMomBmp else spDucklingBmp
+            if (bmp == null || bmp.width <= 0 || bmp.height <= 0) continue
+            val bob = sin(dk.phase) * 2.0f * d
+            val s = d * 1.05f
+            val dw = (if (isMom) 56f else 32f) * s
+            val dh = dw * (bmp.height.toFloat() / bmp.width.toFloat())
+            val bobSq = 1f + sin(dk.phase * 2f) * 0.025f
+
             p.style = Paint.Style.STROKE
-            p.strokeWidth = 1.2f * ds
-            p.color = Color.argb(107, 255, 255, 255)
-            val wx = dk.x - dk.dir * 6f * ds
-            val wy2 = dk.y + bob + 1.5f * ds
-            rect.set(wx - 14f * ds, wy2 - 3f * ds, wx + 14f * ds, wy2 + 3f * ds)
+            p.strokeWidth = 1.2f * s
+            p.color = Color.argb(112, 255, 255, 255)
+            val wx = dk.x - dk.dir * 5f * s
+            val wy2 = dk.y + bob + 1f * s
+            rect.set(wx - dw * 0.42f, wy2 - 3.2f * s, wx + dw * 0.42f, wy2 + 3.2f * s)
             c.drawOval(rect, p)
+            p.style = Paint.Style.FILL
 
             c.save()
             c.translate(dk.x, dk.y + bob)
-            c.scale(dk.dir, 1f)
-            c.rotate(sin(dk.phase) * 3.4f)
-            // Paddling webbed feet
-            val footSw = paddle * 4f * ds
-            p.strokeCap = Paint.Cap.ROUND
-            p.strokeWidth = 1.8f * ds
-            p.color = Color.rgb(234, 88, 12)
-            c.drawLine(-3f * ds, -1f * ds, (-3f + footSw) * ds, 4f * ds, p)
-            c.drawLine(2f * ds, -1f * ds, (2f - footSw) * ds, 4f * ds, p)
-            p.style = Paint.Style.FILL
-            // Upturned tail feathers
-            p.color = if (isMom) Color.rgb(92, 68, 48) else Color.rgb(234, 179, 8)
-            path.reset(); path.moveTo(-9f * ds, -8f * ds); path.lineTo(-16.5f * ds, -13.5f * ds); path.lineTo(-11f * ds, -3.5f * ds); path.close()
-            c.drawPath(path, p)
-            // Plump body + graceful S-curved neck
-            p.color = if (isMom) Color.rgb(123, 94, 66) else Color.rgb(253, 224, 71)
-            rect.set(-12.7f * ds, -13.3f * ds, 11.7f * ds, 0.3f * ds)
-            c.drawOval(rect, p)
-            path.reset()
-            path.moveTo(5.5f * ds, -9f * ds); path.quadTo(10.5f * ds, -11.5f * ds, 9f * ds, -17f * ds)
-            path.lineTo(13f * ds, -15f * ds); path.quadTo(14f * ds, -8f * ds, 9.5f * ds, -5f * ds); path.close()
-            c.drawPath(path, p)
-            // Folded wing with iridescent mallard speculum
-            p.color = if (isMom) Color.rgb(101, 73, 50) else Color.rgb(250, 204, 21)
-            rect.set(-10.2f * ds, -11.3f * ds, 6.2f * ds, -3.1f * ds)
-            c.drawOval(rect, p)
+            c.scale(dk.dir, bobSq)
+            c.rotate(sin(dk.phase) * 2.0f)
             if (isMom) {
-                p.color = Color.rgb(2, 132, 199)
-                rect.set(-7.7f * ds, -8.3f * ds, -1.3f * ds, -5.3f * ds)
-                c.drawOval(rect, p)
-                p.color = Color.WHITE
-                c.drawRect(6.5f * ds, -12.6f * ds, 12.7f * ds, -10.8f * ds, p)
-            }
-            // Head + sculpted bill + blinking eye
-            p.color = if (isMom) Color.rgb(20, 83, 45) else Color.rgb(250, 204, 21)
-            rect.set(4.2f * ds, -22.3f * ds, 15.8f * ds, -12.7f * ds)
-            c.drawOval(rect, p)
-            p.color = if (isMom) Color.rgb(245, 158, 11) else Color.rgb(251, 146, 60)
-            path.reset(); path.moveTo(14.5f * ds, -18.5f * ds); path.quadTo(21.5f * ds, -17.8f * ds, 20.5f * ds, -15.5f * ds); path.lineTo(14.5f * ds, -15.2f * ds); path.close()
-            c.drawPath(path, p)
-            if (sin(t * 0.9f + dk.phase) > 0.96f) {
-                p.style = Paint.Style.STROKE; p.color = Color.rgb(17, 24, 39); p.strokeWidth = 1f * ds
-                c.drawLine(10.5f * ds, -18f * ds, 12.8f * ds, -18f * ds, p)
-                p.style = Paint.Style.FILL
+                SpriteRig.drawDuckMom(c, bmp, pBg, srcRect, dstRect, -dw * 0.5f, -dh * 0.88f, dw, dh, dk.phase, 0f, t)
             } else {
-                p.color = Color.rgb(17, 24, 39); c.drawCircle(11.8f * ds, -18.2f * ds, 1.15f * ds, p)
-                p.color = Color.WHITE; c.drawCircle(11.5f * ds, -18.6f * ds, 0.35f * ds, p)
+                SpriteRig.drawDuckling(c, bmp, pBg, srcRect, dstRect, -dw * 0.5f, -dh * 0.88f, dw, dh, dk.phase, t)
             }
             c.restore()
         }
 
-        // Articulated frogs with extending hind legs, spots, throat sac & blinking eyes
-        for (fr in frogs) {
-            val s = d * 1.05f
-            val fy = fr.y - fr.jumpY
-            val stretch = (fr.jumpY / (38f * s)).coerceIn(0f, 1f)
-            val pitch = if (fr.jumpY > 1f * d) (-fr.jumpVy / (240f * d)).coerceIn(-0.6f, 0.6f) else -0.18f
+        // Frogs with hand-drawn PNG sprite (zero geometric fallbacks)
+        val fgBmp = spFrogBmp
+        if (fgBmp != null && fgBmp.width > 0 && fgBmp.height > 0) {
+            for (fr in frogs) {
+                val s = d * 1.12f
+                val fy = fr.y - fr.jumpY
+                val stretch = (fr.jumpY / (38f * s)).coerceIn(0f, 1f)
+                val breath = sin(t * 3.1f + fr.padIdx) * 0.03f
+                val inAir = fr.jumpY > 1f * d
+                val pitch = if (inAir) (-fr.jumpVy / (240f * d)).coerceIn(-0.45f, 0.45f) else -0.04f
+                val croakNorm = if (fr.croakTimer < 0f) abs(sin(t * 18f)) else 0f
+                val fw = 36f * s
+                val fh = fw * (fgBmp.height.toFloat() / fgBmp.width.toFloat())
 
-            c.save()
-            c.translate(fr.x, fy - 4f * s)
-            c.scale(fr.dir, 1f)
-            c.rotate(pitch * 57.29578f)
-            // Articulated hind jumping leg (crouched -> full extension)
-            drawLimb2(c, -4f * s, 1f * s, -1.1f - stretch * 0.85f, 8f * s, 1.9f - stretch * 1.65f, 7.5f * s, 4.4f * s, 2.6f * s, Color.rgb(21, 128, 61), Color.rgb(22, 163, 74), Color.rgb(22, 101, 52), 2.4f * s)
-            // Body, cream belly & dorsal spots
-            p.color = Color.rgb(34, 197, 94)
-            rect.set(-(8.6f + stretch * 2.5f) * s, -(5.8f - stretch * 1.2f) * s, (8.6f + stretch * 2.5f) * s, (5.8f - stretch * 1.2f) * s)
-            c.drawOval(rect, p)
-            p.color = Color.rgb(220, 252, 231)
-            rect.set(-4.7f * s, -0.2f * s, 7.7f * s, 5f * s)
-            c.drawOval(rect, p)
-            p.color = Color.rgb(21, 128, 61)
-            c.drawCircle(-3f * s, -2.5f * s, 1.4f * s, p)
-            c.drawCircle(0.5f * s, -3.2f * s, 1.1f * s, p)
-            // Front arm
-            drawLimb2(c, 5.2f * s, 1.5f * s, 0.35f - stretch * 0.3f, 4.2f * s, -0.45f, 3.6f * s, 2.2f * s, 1.6f * s, Color.rgb(22, 163, 74), Color.rgb(21, 128, 61), Color.rgb(22, 101, 52), 1.4f * s)
-            // Puffing golden throat sac
-            if (fr.croakTimer < 0f) {
-                p.color = Color.rgb(254, 240, 138)
-                c.drawCircle(6.8f * s, 2.4f * s, (3.4f + sin(t * 20f) * 1.05f) * s, p)
-            }
-            // Bulbous blinking eye with glint
-            p.color = Color.rgb(22, 163, 74); c.drawCircle(4.2f * s, -5.8f * s, 3.3f * s, p)
-            p.color = if (fr.blinkTimer < 0f) Color.rgb(21, 128, 61) else Color.rgb(254, 249, 195)
-            c.drawCircle(4.6f * s, -5.8f * s, 2.2f * s, p)
-            if (fr.blinkTimer >= 0f) {
-                p.color = Color.rgb(17, 24, 39)
-                rect.set(3.95f * s, -6.7f * s, 6.25f * s, -4.9f * s)
+                val shA = (52f * max(0.35f, 1f - fr.jumpY / (55f * s))).toInt()
+                p.style = Paint.Style.FILL
+                p.color = Color.argb(shA, 0, 0, 0)
+                rect.set(fr.x - fw * 0.34f, fr.y - 1.3f * s, fr.x + fw * 0.34f, fr.y + 4.3f * s)
                 c.drawOval(rect, p)
-                p.color = Color.WHITE; c.drawCircle(4.7f * s, -6.3f * s, 0.45f * s, p)
+
+                c.save()
+                c.translate(fr.x, fy)
+                c.scale(fr.dir * (1f + stretch * 0.08f), 1f - stretch * 0.04f + breath * 0.4f)
+                c.rotate(pitch * 0.85f * 57.29578f)
+                SpriteRig.drawFrog(c, fgBmp, pBg, srcRect, dstRect, -fw * 0.5f, -fh * 0.90f, fw, fh, inAir, stretch, croakNorm, t, fr.padIdx.toFloat())
+                c.restore()
             }
-            c.restore()
         }
     }
 
@@ -2204,361 +2316,124 @@ class SpringEngine {
     }
 
     private fun drawGardeners(c: Canvas) {
-        val skinCol = Color.rgb(255, 224, 198)
-        val skinShade = Color.rgb(228, 186, 156)
-        val bootCol = Color.rgb(86, 62, 46)
-        val bootShade = Color.rgb(58, 40, 29)
-        val hairCol = Color.rgb(92, 58, 38)
+        p.style = Paint.Style.FILL
         for (g in gardeners) {
-            val s = g.size * d * 1.06f
-            val pal = gardenerOutfits[g.outfit]
-            val backOver = lerpColor(pal[0], Color.rgb(30, 32, 42), 0.28f)
-            val backTunic = lerpColor(pal[2], Color.rgb(42, 34, 38), 0.22f)
+            val isWoman = (g.outfit % 2) == 1
+            val bmp = if (isWoman) spGardenerWomanBmp else spGardenerManBmp
+            if (bmp == null || bmp.width <= 0 || bmp.height <= 0) continue
+            val s = g.size * d * 1.15f
             val gy = g.groundY - g.jumpY
-            val walking = g.state == 0
+            val walking = g.state == 0 && g.pauseTimer <= 0f
             val ph = g.phase
-            val bob = if (walking) abs(sin(ph)) * 2.5f * s else sin(t * 1.9f + g.outfit) * 0.45f * s
-            val lean = if (walking) 0.06f else sin(t * 1.2f + g.outfit) * 0.02f
+            val bob = if (walking) abs(sin(ph)) * 3.0f * s else sin(t * 2.0f + g.outfit) * 0.8f * s
+            val swayRot = if (walking) sin(ph) * 0.055f else sin(t * 1.6f + g.outfit) * 0.025f
+            val gh = (if (isWoman) 74f else 78f) * s
+            val gw = gh * (bmp.width.toFloat() / bmp.height.toFloat())
+
             // Picnic blanket
             if (g.state == 2) {
-                p.color = Color.rgb(230, 57, 70)
+                p.color = Color.rgb(217, 83, 79)
                 c.drawRect(g.x - 24f * s, g.groundY - 3f * s, g.x + 24f * s, g.groundY + 3f * s, p)
-                p.color = Color.WHITE
-                for (bx in -20..16 step 10) c.drawRect(g.x + bx * s, g.groundY - 3f * s, g.x + (bx + 5) * s, g.groundY + 3f * s, p)
-                p.color = Color.rgb(198, 139, 89)
-                c.drawRect(g.x + g.dir * 12f * s, g.groundY - 11f * s, g.x + g.dir * 12f * s + 12f * s, g.groundY - 2f * s, p)
+                p.color = Color.rgb(250, 248, 245)
+                for (bx in -20..16 step 10) {
+                    c.drawRect(g.x + bx * s, g.groundY - 3f * s, g.x + (bx + 5) * s, g.groundY + 3f * s, p)
+                }
             }
-            // Grounded soft shadow
-            p.color = Color.argb(50, 0, 0, 0)
-            rect.set(g.x - 13.5f * s, g.groundY - 1.2f * s, g.x + 13.5f * s, g.groundY + 5.0f * s)
+            val shS = (1f - g.jumpY / (160f * d)).coerceIn(0.35f, 1f)
+            p.color = Color.argb((56f * shS).toInt(), 0, 0, 0)
+            rect.set(g.x - 16f * s * shS, g.groundY + 2f * s - 3.6f * s * shS, g.x + 16f * s * shS, g.groundY + 2f * s + 3.6f * s * shS)
             c.drawOval(rect, p)
 
             c.save()
             c.translate(g.x, gy - bob)
             c.scale(g.dir, 1f)
-            // Articulated 2-segment legs & boots (back darkened for depth)
-            val legA = if (walking) sin(ph) * 0.48f else 0.05f
-            val bend1 = if (walking) max(0f, -cos(ph)) * 0.56f else 0.08f
-            val bend2 = if (walking) max(0f, cos(ph)) * 0.56f else 0.08f
-            drawLimb2(c, -2.2f * s, -15f * s, -legA, 8.2f * s, -bend2, 7.8f * s, 5f * s, 4f * s, backOver, backOver, bootShade, 3.3f * s)
-            drawLimb2(c, 2.2f * s, -15f * s, legA, 8.2f * s, -bend1, 7.8f * s, 5.4f * s, 4.3f * s, pal[0], pal[0], bootCol, 3.5f * s)
-            // Subtle boot sole highlight line on front foot
-            p.color = Color.rgb(42, 28, 20)
-            val fxFoot = 2.2f * s + sin(legA) * 8.2f * s + sin(legA - bend1) * 7.8f * s
-            c.drawRect(fxFoot - 3.2f * s, -0.6f * s, fxFoot + 4.2f * s, 0.8f * s, p)
-
-            // Torso group with natural lean
-            c.save()
-            c.translate(0f, -15f * s)
-            c.rotate(lean * 57.29578f)
-
-            // Back swinging arm (depth shaded)
-            val backArmA = if (walking) legA * 0.72f else -0.14f
-            drawLimb2(c, -2.4f * s, -12.5f * s, backArmA, 7f * s, 0.42f, 6f * s, 3.8f * s, 3.1f * s, backTunic, skinShade, skinShade, 2.0f * s)
-
-            // Contoured linen tunic + back-side shading
-            p.color = pal[2]
-            path.reset()
-            path.moveTo(-6.8f * s, -14.2f * s); path.lineTo(6.8f * s, -14.2f * s)
-            path.quadTo(8.6f * s, -6f * s, 8f * s, 4.5f * s)
-            path.quadTo(0f, 6.2f * s, -8.2f * s, 4.5f * s)
-            path.quadTo(-8.6f * s, -6f * s, -6.8f * s, -14.2f * s)
-            path.close()
-            c.drawPath(path, p)
-            p.color = Color.argb(42, 20, 24, 34)
-            path.reset()
-            path.moveTo(-6.8f * s, -14.2f * s); path.lineTo(-1.2f * s, -14.2f * s)
-            path.lineTo(-2.2f * s, 5.2f * s); path.lineTo(-8.2f * s, 4.5f * s)
-            path.quadTo(-8.6f * s, -6f * s, -6.8f * s, -14.2f * s); path.close()
-            c.drawPath(path, p)
-            // Overalls bib, straps, pocket & brass buttons
-            p.color = pal[0]
-            rect.set(-7.6f * s, -3.5f * s, 7.6f * s, 6f * s)
-            c.drawRoundRect(rect, 3.2f * s, 3.2f * s, p)
-            rect.set(-4.8f * s, -10.5f * s, 5.8f * s, -2.5f * s)
-            c.drawRoundRect(rect, 1.8f * s, 1.8f * s, p)
-            c.drawRect(-5.4f * s, -13.6f * s, -3.1f * s, -3.0f * s, p)
-            c.drawRect(3.1f * s, -13.6f * s, 5.4f * s, -3.0f * s, p)
-            p.color = backOver
-            rect.set(-1.8f * s, -7.8f * s, 3.4f * s, -4.2f * s)
-            c.drawRoundRect(rect, 1f * s, 1f * s, p)
-            p.color = Color.rgb(250, 204, 21)
-            c.drawCircle(-4.2f * s, -9.2f * s, 1.0f * s, p)
-            c.drawCircle(4.2f * s, -9.2f * s, 1.0f * s, p)
-            // Subtle white shirt collar
-            p.color = Color.argb(185, 255, 255, 255)
-            path.reset()
-            path.moveTo(-3.4f * s, -14.2f * s); path.lineTo(0.8f * s, -11.8f * s); path.lineTo(3.8f * s, -14.2f * s); path.close()
-            c.drawPath(path, p)
-
-            // Neck with chin shadow
-            p.color = skinCol
-            c.drawRect(-2.3f * s, -17.6f * s, 2.3f * s, -13.2f * s, p)
-            p.color = skinShade
-            rect.set(-2.3f * s, -17.6f * s, 2.3f * s, -15.4f * s)
-            c.drawOval(rect, p)
-
-            // Sculpted profile head group with subtle lookTilt
-            c.save()
-            c.translate(0.4f * s, -21.2f * s)
-            c.rotate(g.lookTilt * 57.29578f)
-            // Back hair volume
-            p.color = hairCol
-            rect.set(-9.4f * s, -6.2f * s, 2.2f * s, 6.4f * s)
-            c.drawOval(rect, p)
-            // Rounded face + subtle nose tip & jaw contour
-            p.color = skinCol
-            rect.set(-7.6f * s, -7.8f * s, 8.2f * s, 7.6f * s)
-            c.drawOval(rect, p)
-            path.reset()
-            path.moveTo(6.6f * s, -2.2f * s); path.lineTo(9.4f * s, 0.2f * s); path.lineTo(7.1f * s, 2.1f * s); path.close()
-            c.drawPath(path, p)
-            // Ear with inner shade
-            c.drawCircle(-1.6f * s, 0.4f * s, 2.1f * s, p)
-            p.color = skinShade
-            c.drawCircle(-1.6f * s, 0.4f * s, 1.0f * s, p)
-            // Rosy cheek
-            p.color = Color.argb(105, 244, 114, 182)
-            rect.set(2.4f * s, 1.2f * s, 6.8f * s, 4.4f * s)
-            c.drawOval(rect, p)
-            // Eyebrow & blinking eye with glint
-            p.style = Paint.Style.STROKE; p.color = hairCol; p.strokeWidth = 1.15f * s; p.strokeCap = Paint.Cap.ROUND
-            path.reset(); path.moveTo(2.0f * s, -3.5f * s); path.quadTo(4.0f * s, -4.6f * s, 5.9f * s, -3.5f * s); c.drawPath(path, p)
-            if (sin(t * 0.9f + g.outfit * 1.7f) > 0.96f) {
-                p.color = Color.rgb(30, 41, 59); p.strokeWidth = 1.2f * s
-                c.drawLine(2.6f * s, -1.2f * s, 5.4f * s, -1.2f * s, p)
+            c.rotate((swayRot * 0.45f + (if (g.state == 1 && g.mode == 0) 0.04f else 0f)) * 57.29578f)
+            if (isWoman) {
+                SpriteRig.drawGardenerWoman(c, bmp, pBg, srcRect, dstRect, -gw * 0.5f, -gh * 0.96f, gw, gh, ph, walking, t)
             } else {
-                p.style = Paint.Style.FILL
-                p.color = Color.rgb(30, 41, 59); c.drawCircle(4.0f * s, -1.1f * s, 1.35f * s, p)
-                p.color = Color.WHITE; c.drawCircle(3.6f * s, -1.6f * s, 0.4f * s, p)
+                SpriteRig.drawGardenerMan(c, bmp, pBg, srcRect, dstRect, -gw * 0.5f, -gh * 0.96f, gw, gh, ph, walking, g.state == 1 && g.mode == 0, t)
             }
-            // Subtle warm smile arc
-            p.style = Paint.Style.STROKE; p.color = Color.rgb(156, 86, 68); p.strokeWidth = 1.0f * s
-            path.reset(); path.moveTo(4.4f * s, 3.6f * s); path.quadTo(5.8f * s, 4.6f * s, 7.1f * s, 3.3f * s); c.drawPath(path, p)
-            p.style = Paint.Style.FILL
 
-            // Soft curved draped hat ribbon
-            val ribWave = sin(t * 3.8f + g.outfit) * 2.1f * s
-            p.color = pal[2]
-            path.reset()
-            path.moveTo(-7.2f * s, -6.2f * s)
-            path.cubicTo(-11.5f * s + ribWave * 0.4f, -3.2f * s, -12.8f * s + ribWave, 2.2f * s, -10.4f * s + ribWave * 1.2f, 5.8f * s)
-            path.lineTo(-8.2f * s + ribWave * 1.1f, 5.2f * s)
-            path.cubicTo(-10.2f * s + ribWave * 0.8f, 1.8f * s, -9.2f * s + ribWave * 0.3f, -2.5f * s, -5.8f * s, -5.6f * s)
-            path.close()
-            c.drawPath(path, p)
-            // Straw sun hat + shaded brim underside + band
-            p.color = lerpColor(pal[1], Color.rgb(112, 82, 46), 0.25f)
-            rect.set(-14.6f * s, -8.2f * s, 14.8f * s, -2.0f * s)
-            c.drawOval(rect, p)
-            p.color = pal[1]
-            rect.set(-14.2f * s, -9.4f * s, 14.4f * s, -3.2f * s)
-            c.drawOval(rect, p)
-            rect.set(-8.0f * s, -14.2f * s, 8.0f * s, 1.8f * s)
-            c.drawArc(rect, 180f, 180f, true, p)
-            p.color = pal[2]
-            c.drawRect(-7.8f * s, -8.0f * s, 7.8f * s, -5.8f * s, p)
-            c.restore()
-
-            // Front arm + animated props
-            when {
-                g.mode == 0 && g.state == 1 -> {
-                    val tilt = 0.2f + sin(t * 3.5f + g.outfit) * 0.14f
-                    drawLimb2(c, 2.2f * s, -12.5f * s, 0.45f, 7f * s, 0.55f, 6f * s, 4f * s, 3.3f * s, pal[2], skinCol, skinCol, 2.1f * s)
-                    c.save()
-                    c.translate(13f * s, -5f * s)
-                    c.rotate(tilt * 57.29578f)
-                    p.color = Color.rgb(217, 119, 6); c.drawRect(-4f * s, -4f * s, 6f * s, 5f * s, p)
-                    p.style = Paint.Style.STROKE; p.color = Color.rgb(180, 83, 9); p.strokeWidth = 2.2f * s
-                    c.drawLine(6f * s, 0f, 13f * s, -5f * s, p)
-                    p.style = Paint.Style.FILL
-                    p.color = Color.argb(180, 125, 211, 252)
-                    for (k in 0..2) {
-                        val dtDrop = ((t * 2.4f + k * 0.33f) % 1f)
-                        c.drawCircle(14f * s + dtDrop * 4f * s, -4f * s + dtDrop * 18f * s, 1.25f * s, p)
-                    }
-                    c.restore()
-                }
-                g.mode == 2 && g.state == 1 -> {
-                    val netSw = sin(t * 4.5f + g.outfit) * 0.32f
-                    drawLimb2(c, 2.2f * s, -12.5f * s, 0.65f + netSw * 0.5f, 7.2f * s, -0.45f, 6.2f * s, 4f * s, 3.3f * s, pal[2], skinCol, skinCol, 2.1f * s)
-                    c.save()
-                    c.translate(10f * s, -8f * s)
-                    c.rotate(netSw * 57.29578f)
-                    p.style = Paint.Style.STROKE; p.color = Color.rgb(139, 90, 43); p.strokeWidth = 2.2f * s
-                    c.drawLine(0f, 0f, 18f * s, -20f * s, p)
-                    p.color = Color.argb(224, 255, 255, 255); p.strokeWidth = 1.6f * s
-                    c.save(); c.translate(21f * s, -23f * s); c.rotate(22.9f)
-                    rect.set(-6.5f * s, -4.5f * s, 6.5f * s, 4.5f * s); c.drawOval(rect, p)
-                    c.restore()
-                    p.style = Paint.Style.FILL
-                    c.restore()
-                }
-                else -> {
-                    drawLimb2(c, 2.2f * s, -12.5f * s, if (walking) -legA * 0.72f else 0.14f, 7f * s, 0.35f, 6f * s, 4f * s, 3.3f * s, pal[2], skinCol, skinCol, 2.1f * s)
+            // Gentle watering droplets when tending flowers
+            if (g.state == 1 && g.mode == 0 && !isWoman) {
+                p.color = Color.argb(209, 125, 211, 252)
+                for (k in 0..3) {
+                    val dtDrop = (t * 2.2f + k * 0.25f) % 1f
+                    c.drawCircle(gw * 0.42f + dtDrop * 5f * s, -gh * 0.36f + dtDrop * 20f * s, 1.4f * s, p)
                 }
             }
-            c.restore()
             c.restore()
         }
     }
 
     private fun drawRabbits(c: Canvas) {
+        val bmp = spRabbitBmp ?: return
+        if (bmp.width <= 0 || bmp.height <= 0) return
+        p.style = Paint.Style.FILL
         for (rb in rabbits) {
-            val s = rb.size * d * 1.08f
-            val pal = rabbitCoats[rb.coat]
+            val s = rb.size * d * 1.15f
             val ry = rb.groundY - rb.hopY
             val air = rb.hopY > 1f * d
-            val breath = sin(t * 3.2f + rb.coat) * 0.45f * s
+            val breath = sin(t * 3.2f + rb.coat) * 0.03f
+            val rw = 52f * s
+            val rh = rw * (bmp.height.toFloat() / bmp.width.toFloat())
             val shScale = (1f - rb.hopY / (120f * d)).coerceIn(0.35f, 1f)
-            p.color = Color.argb((52f * shScale).toInt(), 0, 0, 0)
-            rect.set(rb.x - 15f * s * shScale, rb.groundY + 1.5f * s - 3.6f * s * shScale, rb.x + 15f * s * shScale, rb.groundY + 1.5f * s + 3.6f * s * shScale)
+
+            p.color = Color.argb((56f * shScale).toInt(), 0, 0, 0)
+            rect.set(rb.x - rw * 0.34f * shScale, rb.groundY + 1.5f * s - 3.8f * s * shScale, rb.x + rw * 0.34f * shScale, rb.groundY + 1.5f * s + 3.8f * s * shScale)
             c.drawOval(rect, p)
 
             c.save()
             c.translate(rb.x, ry)
             c.scale(rb.dir, 1f)
             if (rb.state == 3) {
-                c.translate(0f, -14f * s)
-                c.rotate(sin(t * 14f) * 6.9f)
-                c.translate(0f, 14f * s)
+                c.translate(0f, -rh * 0.45f)
+                c.rotate(sin(t * 14f) * 8.0f)
+                c.translate(0f, rh * 0.45f)
             } else if (air) {
-                // Positive hopVy is moving down in SpringEngine.kt (hopY -= hopVy * dt)
-                val pitchDeg = ((rb.hopVy / (520f * d)).coerceIn(-0.34f, 0.28f)) * 57.29578f
+                val pitchDeg = ((rb.hopVy / (520f * d)).coerceIn(-0.32f, 0.28f)) * 57.29578f
                 c.rotate(pitchDeg)
+                c.scale(1.06f, 0.96f)
             } else if (rb.crouchTimer > 0f) {
-                c.scale(1.09f, 0.84f)
+                c.scale(1.10f, 0.84f)
             } else if (rb.recoverTimer > 0f) {
                 val sq = (rb.recoverTimer / 0.28f).coerceIn(0f, 1f)
-                c.scale(1f + sq * 0.08f, 1f - sq * 0.1f)
-            }
-            // Fluffy layered bobtail
-            p.color = Color.WHITE
-            c.drawCircle(-13.2f * s, -7.8f * s, 4.6f * s, p)
-            c.drawCircle(-15.2f * s, -9.2f * s, 2.8f * s, p)
-            // Far hind foot
-            val kick = if (air) (-rb.hopVy / (180f * d)).coerceIn(-0.35f, 0.65f) else 0f
-            drawLimb2(c, -4f * s, -6f * s, 0.3f + kick, 5f * s, -0.7f, 6.2f * s, 4.2f * s, 2.5f * s, pal[0], pal[0], pal[0], 2.2f * s)
-            // Plump breathing torso
-            p.color = pal[0]
-            rect.set(-13.1f * s - breath * 0.3f, -18.8f * s - breath * 0.8f, 12.1f * s + breath * 0.3f, -1.2f * s)
-            c.drawOval(rect, p)
-            // Muscular near haunch & hind foot
-            p.color = pal[0]
-            rect.set(-12.8f * s, -14f * s, 2.4f * s, -1.2f * s)
-            c.drawOval(rect, p)
-            rect.set((-7.4f + kick * 4f) * s, -5f * s, (5.4f + kick * 4f) * s, 0f)
-            c.drawOval(rect, p)
-            // Articulated forepaw
-            drawLimb2(c, 6.5f * s, -9f * s, 0.25f - kick * 0.5f, 5.2f * s, -0.25f, 4.5f * s, 3.2f * s, 2.2f * s, pal[0], pal[0], Color.WHITE, 1.8f * s)
-            // Head + independent dual-ear lag + whiskers + twitching nose + blinking eye
-            c.save()
-            c.translate(10f * s, -18f * s - breath * 0.4f)
-            val earBase = sin(t * 9f + rb.phase) * 0.14f * rb.earWiggle
-            for (eOff in floatArrayOf(-2.2f, 2.4f)) {
-                c.save()
-                c.translate((-2f + eOff) * s, -5.5f * s)
-                c.rotate((-0.24f + earBase + (if (air) -0.35f else 0f) + (if (eOff > 0f) 0.24f else -0.1f) + sin(t * 2.2f + eOff) * 0.06f) * 57.29578f)
-                p.color = pal[0]; rect.set(-3.2f * s, -17.2f * s, 3.2f * s, 0.8f * s); c.drawOval(rect, p)
-                p.color = pal[1]; rect.set(-1.55f * s, -14f * s, 1.55f * s, -2.4f * s); c.drawOval(rect, p)
-                c.restore()
-            }
-            p.color = pal[0]
-            rect.set(-7.4f * s, -6.8f * s, 8.2f * s, 6.8f * s)
-            c.drawOval(rect, p)
-            p.color = Color.argb(115, 255, 255, 255)
-            rect.set(0.7f * s, -0.3f * s, 8.3f * s, 4.7f * s)
-            c.drawOval(rect, p)
-            p.style = Paint.Style.STROKE; p.color = Color.argb(166, 255, 255, 255); p.strokeWidth = 0.7f * s
-            c.drawLine(6.5f * s, 1.2f * s, 12f * s, 0.4f * s, p)
-            c.drawLine(6.5f * s, 2f * s, 11.6f * s, 3.2f * s, p)
-            p.style = Paint.Style.FILL
-            if (sin(t * 0.9f + rb.phase) > 0.96f) {
-                p.style = Paint.Style.STROKE; p.color = Color.rgb(34, 28, 28); p.strokeWidth = 1.2f * s
-                c.drawLine(1.2f * s, -1.2f * s, 3.8f * s, -1.2f * s, p)
-                p.style = Paint.Style.FILL
+                c.scale(1f + sq * 0.09f, 1f - sq * 0.11f)
             } else {
-                p.color = Color.rgb(34, 28, 28); c.drawCircle(2.5f * s, -1.2f * s, 1.6f * s, p)
-                p.color = Color.WHITE; c.drawCircle(2.1f * s, -1.7f * s, 0.5f * s, p)
+                c.scale(1f + breath * 0.5f, 1f + breath)
             }
-            val noseTwitch = sin(t * 10f + rb.coat) * 0.28f * s
-            p.color = Color.rgb(244, 150, 172); c.drawCircle(7.4f * s, 1f * s + noseTwitch, 1.55f * s, p)
-            c.restore()
+            SpriteRig.drawRabbit(c, bmp, pBg, srcRect, dstRect, -rw * 0.5f, -rh * 0.90f, rw, rh, t * 10f + rb.coat, air, t, rb.coat.toFloat())
             c.restore()
         }
     }
 
     private fun drawDeadDucks(c: Canvas) {
+        val s = d * 1.05f
+        p.style = Paint.Style.FILL
         for (dk in ducks) {
             if (dk.alive) continue
             val isMom = dk.isMother
-            val ds = if (isMom) d * 0.98f else d * 0.58f
+            val bmp = if (isMom) spDuckMomBmp else spDucklingBmp
+            if (bmp == null || bmp.width <= 0 || bmp.height <= 0) continue
             val fade = if (dk.landed && dk.deadTimer > 1.55f) max(0f, 1f - (dk.deadTimer - 1.55f) / 0.45f) else 1f
             if (fade <= 0.01f) continue
-            val alphaInt = (fade * 255f).toInt().coerceIn(0, 255)
+            val dw = (if (isMom) 56f else 32f) * s
+            val dh = dw * (bmp.height.toFloat() / bmp.width.toFloat())
 
             if (dk.landed) {
-                p.style = Paint.Style.FILL
                 p.color = Color.argb((56f * fade).toInt(), 0, 0, 0)
-                rect.set(dk.x - 12.5f * ds, dk.floorY + 2f * ds - 3.2f * ds, dk.x + 12.5f * ds, dk.floorY + 2f * ds + 3.2f * ds)
+                rect.set(dk.x - dw * 0.36f, dk.floorY + 2f * s - 3.2f * s, dk.x + dw * 0.36f, dk.floorY + 2f * s + 3.2f * s)
                 c.drawOval(rect, p)
             }
 
             c.save()
-            c.translate(dk.x, dk.y - (if (dk.landed) 6f * ds else 0f))
+            c.translate(dk.x, dk.y - (if (dk.landed) dh * 0.35f else 0f))
             c.scale(dk.dir, 1f)
             c.rotate(dk.rot)
-
-            // Limp orange webbed feet sticking up
-            p.style = Paint.Style.STROKE
-            p.strokeCap = Paint.Cap.ROUND
-            p.strokeWidth = 1.8f * ds
-            p.color = Color.argb(alphaInt, 234, 88, 12)
-            c.drawLine(-3f * ds, -1f * ds, -4.5f * ds, 4.5f * ds, p)
-            c.drawLine(2f * ds, -1f * ds, 3.5f * ds, 4.5f * ds, p)
-            p.style = Paint.Style.FILL
-
-            // Tail
-            p.color = if (isMom) Color.argb(alphaInt, 92, 68, 48) else Color.argb(alphaInt, 234, 179, 8)
-            path.reset(); path.moveTo(-9f * ds, -8f * ds); path.lineTo(-16.5f * ds, -13.5f * ds); path.lineTo(-11f * ds, -3.5f * ds); path.close()
-            c.drawPath(path, p)
-
-            // Body & neck
-            p.color = if (isMom) Color.argb(alphaInt, 123, 94, 66) else Color.argb(alphaInt, 253, 224, 71)
-            rect.set(-12.7f * ds, -13.3f * ds, 11.7f * ds, 0.3f * ds)
-            c.drawOval(rect, p)
-            path.reset()
-            path.moveTo(5.5f * ds, -9f * ds); path.quadTo(10.5f * ds, -11.5f * ds, 9f * ds, -17f * ds)
-            path.lineTo(13f * ds, -15f * ds); path.quadTo(14f * ds, -8f * ds, 9.5f * ds, -5f * ds); path.close()
-            c.drawPath(path, p)
-
-            // Wing
-            p.color = if (isMom) Color.argb(alphaInt, 101, 73, 50) else Color.argb(alphaInt, 250, 204, 21)
-            rect.set(-10.2f * ds, -11.3f * ds, 6.2f * ds, -3.1f * ds)
-            c.drawOval(rect, p)
-            if (isMom) {
-                p.color = Color.argb(alphaInt, 2, 132, 199)
-                rect.set(-7.7f * ds, -8.3f * ds, -1.3f * ds, -5.3f * ds)
-                c.drawOval(rect, p)
-                p.color = Color.argb(alphaInt, 255, 255, 255)
-                c.drawRect(6.5f * ds, -12.6f * ds, 12.7f * ds, -10.8f * ds, p)
-            }
-
-            // Head + bill
-            p.color = if (isMom) Color.argb(alphaInt, 20, 83, 45) else Color.argb(alphaInt, 250, 204, 21)
-            rect.set(4.2f * ds, -22.3f * ds, 15.8f * ds, -12.7f * ds)
-            c.drawOval(rect, p)
-            p.color = if (isMom) Color.argb(alphaInt, 245, 158, 11) else Color.argb(alphaInt, 251, 146, 60)
-            path.reset(); path.moveTo(14.5f * ds, -18.5f * ds); path.quadTo(21.5f * ds, -17.8f * ds, 20.5f * ds, -15.5f * ds); path.lineTo(14.5f * ds, -15.2f * ds); path.close()
-            c.drawPath(path, p)
-
-            // Crossed X eye
-            p.style = Paint.Style.STROKE
-            p.color = Color.argb(alphaInt, 17, 24, 39)
-            p.strokeWidth = 1.25f * ds
-            c.drawLine(10.3f * ds, -19.6f * ds, 13.2f * ds, -16.8f * ds, p)
-            c.drawLine(13.2f * ds, -19.6f * ds, 10.3f * ds, -16.8f * ds, p)
-            p.style = Paint.Style.FILL
+            pBg.alpha = (fade * 255f).toInt().coerceIn(0, 255)
+            dstRect.set(-dw * 0.5f, -dh * 0.5f, dw * 0.5f, dh * 0.5f)
+            c.drawBitmap(bmp, null, dstRect, pBg)
+            pBg.alpha = 255
             c.restore()
         }
     }
@@ -2647,67 +2522,28 @@ class SpringEngine {
     }
 
     private fun drawBirds(c: Canvas) {
-        for (bd in birds) {
-            val s = bd.size * d * 1.08f
-            val p1 = sin(bd.wingPhase)
-            val p2 = sin(bd.wingPhase - 0.8f)
-            val elbowY = -2f * s - p1 * 9f * s
-            val tipY = elbowY - p2 * 8.5f * s
-            val pitch = sin(bd.wingPhase) * 0.08f
+        for (i in birds.indices) {
+            val bd = birds[i]
+            val useRobin = (i % 2) == 1
+            val bmp = if (useRobin) spBirdRobinBmp else spBirdBlueBmp
+            if (bmp == null || bmp.width <= 0 || bmp.height <= 0) continue
+            val s = bd.size * d * 1.15f
+            val flap = sin(bd.wingPhase)
+            val bobY = flap * 2.8f * s
+            val pitch = flap * 0.08f
             val dir = if (bd.vx >= 0f) 1f else -1f
+            val bw = (if (useRobin) 44f else 42f) * s
+            val bh = bw * (bmp.height.toFloat() / bmp.width.toFloat())
 
             c.save()
-            c.translate(bd.x, bd.y)
+            c.translate(bd.x, bd.y + bobY)
             c.scale(dir, 1f)
             c.rotate(pitch * 57.29578f)
-            // Far wing
-            p.color = withAlpha(bd.color, 0.72f)
-            path.reset()
-            path.moveTo(1f * s, -2f * s); path.lineTo(-3f * s, elbowY * 0.78f - 2f * s)
-            path.lineTo(-10f * s, tipY * 0.72f - 1f * s); path.lineTo(-6f * s, 0f); path.close()
-            c.drawPath(path, p)
-            // Fanned tail feathers
-            val tailSpread = max(0f, p1) * 1.4f * s
-            p.color = bd.color
-            path.reset()
-            path.moveTo(-7.5f * s, 0f); path.lineTo(-17.5f * s, -4.2f * s - tailSpread)
-            path.lineTo(-15.5f * s, 0.2f * s); path.lineTo(-17f * s, 3.8f * s + tailSpread * 0.6f)
-            path.lineTo(-7.5f * s, 2.2f * s); path.close()
-            c.drawPath(path, p)
-            // Tucked legs
-            p.style = Paint.Style.STROKE; p.color = Color.rgb(255, 192, 68); p.strokeWidth = 1.1f * s
-            c.drawLine(-3f * s, 4f * s, -6f * s, 6.2f * s, p)
-            p.style = Paint.Style.FILL
-            // Streamlined body, head & belly
-            p.color = bd.color
-            rect.set(-10.3f * s, -5.1f * s, 9.3f * s, 5.1f * s)
-            c.drawOval(rect, p)
-            c.drawCircle(6.2f * s, -2f * s, 4.4f * s, p)
-            p.color = bd.bellyColor
-            rect.set(-4.4f * s, -1f * s, 8.4f * s, 5.2f * s)
-            c.drawOval(rect, p)
-            // Two-part beak
-            p.color = Color.rgb(255, 192, 68)
-            path.reset(); path.moveTo(9.8f * s, -3.1f * s); path.lineTo(15.2f * s, -1.5f * s); path.lineTo(9.8f * s, -0.6f * s); path.close()
-            c.drawPath(path, p)
-            p.color = Color.argb(56, 0, 0, 0)
-            path.reset(); path.moveTo(9.8f * s, -1.4f * s); path.lineTo(14.6f * s, -1.5f * s); path.lineTo(9.6f * s, -0.6f * s); path.close()
-            c.drawPath(path, p)
-            // Eye with white ring & specular glint
-            p.color = Color.WHITE; c.drawCircle(7.1f * s, -2.5f * s, 1.35f * s, p)
-            p.color = Color.rgb(17, 24, 39); c.drawCircle(7.4f * s, -2.5f * s, 0.85f * s, p)
-            p.color = Color.WHITE; c.drawCircle(7.1f * s, -2.8f * s, 0.32f * s, p)
-            // Near 2-segment wing with fanned primary tips
-            p.color = bd.color
-            path.reset()
-            path.moveTo(2.5f * s, -1f * s); path.lineTo(-1f * s, elbowY)
-            path.lineTo(-6.5f * s, elbowY * 0.65f + 2f * s); path.lineTo(-4.5f * s, 2f * s); path.close()
-            c.drawPath(path, p)
-            path.reset()
-            path.moveTo(-1f * s, elbowY); path.lineTo(-12f * s, tipY - 1.5f * s)
-            path.lineTo(-13.5f * s, tipY + 1.8f * s); path.lineTo(-10.5f * s, tipY + 3.2f * s)
-            path.lineTo(-6f * s, elbowY * 0.65f + 2f * s); path.close()
-            c.drawPath(path, p)
+            if (useRobin) {
+                SpriteRig.drawBirdRobin(c, bmp, pBg, srcRect, dstRect, -bw * 0.5f, -bh * 0.5f, bw, bh, bd.wingPhase)
+            } else {
+                SpriteRig.drawBirdBlue(c, bmp, pBg, srcRect, dstRect, -bw * 0.5f, -bh * 0.5f, bw, bh, bd.wingPhase)
+            }
             c.restore()
         }
     }
@@ -2855,172 +2691,341 @@ class SpringEngine {
     }
 
     private fun drawLawnMower(c: Canvas) {
+        // 1. Warm exhaust steam & subtle smoke puffs
         p.style = Paint.Style.FILL
         for (sm in mowerSmoke) {
-            val a = ((1f - sm.life / sm.maxLife) * 105f).toInt().coerceIn(0, 120)
-            p.color = Color.argb(a, 240, 245, 248)
+            val pLife = sm.life / sm.maxLife
+            val fadeIn = min(1f, pLife / 0.14f)
+            val fadeOut = max(0f, 1f - pLife)
+            val aF = fadeIn * fadeOut * (if (sm.kind == 1) 0.34f else 0.44f)
+            val a = (aF * 255f).toInt().coerceIn(0, 140)
+            p.color = if (sm.kind == 1) Color.argb(a, 218, 224, 232) else Color.argb(a, 248, 250, 252)
             c.drawCircle(sm.x, sm.y, sm.r, p)
+            if (pLife < 0.5f) {
+                p.color = Color.argb((a * 0.42f).toInt().coerceIn(0, 90), 255, 255, 255)
+                c.drawCircle(sm.x - sm.r * 0.25f, sm.y - sm.r * 0.25f, sm.r * 0.5f, p)
+            }
         }
-        p.style = Paint.Style.STROKE
-        p.strokeCap = Paint.Cap.ROUND
-        p.strokeWidth = max(1.2f, 1.8f * d)
-        for (cl in mowerClips) {
-            val a = ((1f - cl.life / cl.maxLife) * 255f).toInt().coerceIn(0, 255)
-            p.color = Color.argb(a, Color.red(cl.col), Color.green(cl.col), Color.blue(cl.col))
-            c.save()
-            c.translate(cl.x, cl.y)
-            c.rotate(cl.rot)
-            c.drawLine(-cl.len * 0.5f, 0f, cl.len * 0.5f, 0f, p)
-            c.restore()
-        }
-        p.style = Paint.Style.FILL
+
         if (!mowerActive) return
 
-        val s = d * 1.12f
+        // Strict rule: never fall back to primitive geometric drawing if PNG assets are not loaded
+        val bBmp = mowerBodyBmp
+        val rwBmp = mowerWheelRearBmp
+        val fwBmp = mowerWheelFrontBmp
+        if (bBmp == null || rwBmp == null || fwBmp == null || bBmp.isRecycled || rwBmp.isRecycled || fwBmp.isRecycled) {
+            return
+        }
+
+        val s = d * 1.48f
         val x = mowerX
         val gy = groundYAt(x)
-        val slopeDeg = Math.toDegrees(kotlin.math.atan2((groundYAt(x + 12f * d) - groundYAt(x - 12f * d)).toDouble(), (24f * d).toDouble())).toFloat()
-        val vib = sin(t * 36f) * 0.45f * s
+        val slopeDeg = Math.toDegrees(mowerSmoothSlope.toDouble()).toFloat()
+        val vib = sin(t * 42f) * 0.28f * s
+        val chY = mowerSuspY + vib
 
-        p.color = Color.argb(62, 0, 0, 0)
-        rect.set(x - 30f * s, gy + 2f * s - 4.8f * s, x + 30f * s, gy + 2f * s + 4.8f * s)
+        // Exact verified anchors on mower_body_drawn.png (1033x813, aspect 1.2706)
+        val bw = 152f * d
+        val bh = bw / 1.2706f
+        val left = -bw * 0.5f
+        val top = -bh * 0.9877f
+        val rwX = left + 0.2735f * bw
+        val rwY = top + 0.8223f * bh
+        val rwR = 0.1302f * bw
+        val rwDrawR = 0.1333f * bw
+        val fwX = left + 0.8320f * bw
+        val fwY = top + 0.8635f * bh
+        val fwR = 0.0987f * bw
+        val fwDrawR = 0.1018f * bw
+        val hlX = left + 0.9051f * bw
+        val hlY = top + 0.5542f * bh + chY
+        val tlX = left + 0.1655f * bw
+        val tlY = top + 0.6255f * bh + chY
+        val suspTiltDeg = Math.toDegrees(((mowerSeatY - mowerSuspY) * 0.007f).coerceIn(-0.036f, 0.036f).toDouble()).toFloat()
+
+        // Soft ground contact shadow anchored directly to meadow contour
+        p.color = Color.argb(66, 0, 0, 0)
+        rect.set(x - bw * 0.43f, gy + 2.4f * d - 5.2f * d, x + bw * 0.43f, gy + 2.4f * d + 5.2f * d)
+        c.drawOval(rect, p)
+        p.color = Color.argb(33, 0, 0, 0)
+        rect.set(x - bw * 0.49f, gy + 3.2f * d - 7.5f * d, x + bw * 0.49f, gy + 3.2f * d + 7.5f * d)
         c.drawOval(rect, p)
 
         c.save()
-        c.translate(x, gy + vib)
+        c.translate(x, gy)
         c.rotate(slopeDeg)
         c.scale(mowerDir, 1f)
 
-        // Headlight cone at dusk/night (flat layered translucent polygons, zero RadialGradient!)
-        if (nightF > 0.22f || duskF > 0.35f) {
-            val gA = min(0.45f, max(nightF * 0.42f, duskF * 0.22f))
-            p.color = Color.argb((gA * 180).toInt().coerceIn(0, 120), 255, 240, 165)
+        // Dusk/night layered flat headlight beam cone (zero gradient allocations)
+        if (nightF > 0.18f || duskF > 0.3f) {
+            val gA = min(0.46f, max(nightF * 0.44f, duskF * 0.24f))
+            p.color = Color.argb((gA * 97f).toInt().coerceIn(0, 95), 255, 244, 178)
             path.reset()
-            path.moveTo(25f * s, -16f * s)
-            path.lineTo(106f * s, -29f * s)
-            path.lineTo(106f * s, 5f * s)
-            path.lineTo(25f * s, -11f * s)
+            path.moveTo(hlX, hlY - 4f * d)
+            path.lineTo(hlX + 128f * d, hlY - 26f * d)
+            path.lineTo(hlX + 128f * d, 10f * d)
+            path.lineTo(hlX, hlY + 4f * d)
+            path.close()
+            c.drawPath(path, p)
+            p.color = Color.argb((gA * 138f).toInt().coerceIn(0, 120), 255, 250, 210)
+            path.reset()
+            path.moveTo(hlX, hlY - 3f * d)
+            path.lineTo(hlX + 80f * d, hlY - 14f * d)
+            path.lineTo(hlX + 80f * d, 4f * d)
+            path.lineTo(hlX, hlY + 3f * d)
             path.close()
             c.drawPath(path, p)
         }
 
-        // Cutting deck
-        p.color = Color.rgb(43, 48, 56)
-        rect.set(-14f * s, -9.5f * s, 14f * s, -3.3f * s)
-        c.drawRoundRect(rect, 2.2f * s, 2.2f * s, p)
-        p.color = Color.rgb(75, 85, 99)
-        c.drawRect(-12f * s, -9.5f * s, 12f * s, -7.7f * s, p)
+        // Animated hand-drawn grass & clover swoosh layers behind rear wheel & curling up behind basket
+        val gsBmp = mowerGrassSprayBmp?.takeIf { !it.isRecycled }
+        var hasFrontClips = false
+        for (cl in mowerClippings) {
+            if (cl.p >= 0.28f) {
+                hasFrontClips = true
+                break
+            }
+        }
 
-        // Exhaust pipe
-        p.color = Color.rgb(55, 65, 81)
-        c.drawRect(15f * s, -31f * s, 17.8f * s, -21f * s, p)
-        c.drawRect(14f * s, -32f * s, 19.2f * s, -29.8f * s, p)
+        if (gsBmp != null && mowerSprayAlpha > 0.03f) {
+            // Low deck discharge swoosh behind rear wheel
+            val chX = left + 0.44f * bw
+            val chYLocal = top + 0.90f * bh
+            val gw = bw * 0.26f
+            val gh = gw / 1.2228f
+            for (layer in 0..1) {
+                val ph = mowerSprayPhase + layer * 2.1f
+                val pulse = 0.5f + 0.5f * sin(ph)
+                val lAlpha = mowerSprayAlpha * (if (layer == 0) 0.42f + 0.32f * pulse else 0.26f + 0.30f * (1f - pulse))
+                val sc = (if (layer == 0) 0.84f else 0.72f) + pulse * 0.14f
+                val shiftX = -gw * (0.76f + layer * 0.12f) - pulse * 5f * d
+                val shiftY = -gh * 0.72f - pulse * 2.4f * d
+                pBg.alpha = (lAlpha * 255f).toInt().coerceIn(0, 255)
+                c.save()
+                c.translate(chX + shiftX, chYLocal + shiftY)
+                c.rotate(Math.toDegrees((-0.14f + sin(ph * 0.8f) * 0.08f).toDouble()).toFloat())
+                c.scale(sc, sc)
+                rect.set(-gw * 0.25f, -gh * 0.15f, gw * 0.75f, gh * 0.85f)
+                c.drawBitmap(gsBmp, null, rect, pBg)
+                c.restore()
+            }
 
-        // Seated gardener
-        val bounce = sin(t * 11f) * 0.7f * s
+            // Hero flipped grass wave curling UP behind the olive basket toward the top rim
+            val aw = bw * 0.348f
+            val ah = aw / 1.2228f
+            for (layer in 0..1) {
+                val ph = mowerSprayPhase * 1.1f + layer * 2.6f
+                val pulse = 0.5f + 0.5f * sin(ph)
+                val lAlpha = mowerSprayAlpha * (if (layer == 0) 0.50f + 0.38f * pulse else 0.32f + 0.34f * (1f - pulse))
+                val sc = (if (layer == 0) 0.96f else 0.88f) + pulse * 0.10f
+                val liftY = -pulse * 3.8f * d
+                val swayX = (-0.116f - layer * 0.012f) * bw - pulse * 1.6f * d
+                pBg.alpha = (lAlpha * 255f).toInt().coerceIn(0, 255)
+                c.save()
+                c.translate(left + swayX + aw * 0.5f, top + 0.382f * bh + liftY + ah * 0.5f)
+                c.rotate(Math.toDegrees((sin(ph * 0.9f) * 0.055f + 0.04f).toDouble()).toFloat())
+                c.scale(-sc, sc)
+                rect.set(-aw * 0.5f, -ah * 0.5f, aw * 0.5f, ah * 0.5f)
+                c.drawBitmap(gsBmp, null, rect, pBg)
+                c.restore()
+            }
+            pBg.alpha = 255
+        }
+
+        // Back-pass flying hand-drawn clippings emerging behind rear wheel / canvas bag
+        if (gsBmp != null) {
+            val iw = gsBmp.width.toFloat()
+            val ih = gsBmp.height.toFloat()
+            for (cl in mowerClippings) {
+                if (cl.p < 0f || cl.p >= 0.28f) continue
+                val tB = cl.p
+                val inv = 1f - tB
+                val ln = cl.lane
+                val p0x = left + (0.045f + ln * 0.032f) * bw
+                val p0y = top + (0.80f + ln * 0.030f) * bh
+                val p1x = left + (-0.115f + ln * 0.040f) * bw
+                val p1y = top + (0.56f - ln * 0.050f) * bh
+                val p2x = left + (0.010f + ln * 0.042f) * bw
+                val p2y = top + (0.27f + ln * 0.035f) * bh
+                val p3x = left + (0.132f + ln * 0.038f) * bw
+                val p3y = top + (0.625f + ln * 0.015f) * bh
+                val bx = inv * inv * inv * p0x + 3f * inv * inv * tB * p1x + 3f * inv * tB * tB * p2x + tB * tB * tB * p3x
+                val by = inv * inv * inv * p0y + 3f * inv * inv * tB * p1y + 3f * inv * tB * tB * p2y + tB * tB * tB * p3y
+                val dx = 3f * inv * inv * (p1x - p0x) + 6f * inv * tB * (p2x - p1x) + 3f * tB * tB * (p3x - p2x)
+                val dy = 3f * inv * inv * (p1y - p0y) + 6f * inv * tB * (p2y - p1y) + 3f * tB * tB * (p3y - p2y)
+                val tang = kotlin.math.atan2(dy.toDouble(), dx.toDouble()).toFloat()
+                val si = cl.sprite
+                val sx = (mowerClipU0[si] * iw).toInt()
+                val sy = (mowerClipV0[si] * ih).toInt()
+                val sw = (mowerClipUW[si] * iw).toInt()
+                val sh = (mowerClipVH[si] * ih).toInt()
+                val maxDim = max(sw, sh).toFloat()
+                val ds = (bw * 0.095f * cl.scale * (0.85f + sin(tB * Math.PI.toFloat()) * 0.30f)) / max(1f, maxDim)
+                val dw = sw * ds
+                val dh = sh * ds
+                val fadeIn = min(1f, tB / 0.12f)
+                pBg.alpha = (fadeIn * 0.96f * 255f).toInt().coerceIn(0, 255)
+                srcRect.set(sx, sy, sx + sw, sy + sh)
+                dstRect.set(-dw * 0.5f, -dh * 0.5f, dw * 0.5f, dh * 0.5f)
+                c.save()
+                c.translate(bx, by)
+                c.rotate(Math.toDegrees((tang + cl.phase + tB * cl.spin + sin(tB * 9f + cl.phase) * 0.25f).toDouble()).toFloat())
+                c.drawBitmap(gsBmp, srcRect, dstRect, pBg)
+                c.restore()
+            }
+            pBg.alpha = 255
+        }
+
+        // 2. Real rotating rear & front HD wheel bitmaps glued strictly to ground plane
         c.save()
-        c.translate(-11f * s, -22f * s + bounce)
-        p.style = Paint.Style.STROKE
-        p.strokeWidth = 5.2f * s
-        p.strokeCap = Paint.Cap.ROUND
-        p.color = Color.rgb(30, 64, 175)
-        path.reset(); path.moveTo(0f, 0f); path.lineTo(8f * s, 2f * s); path.lineTo(11f * s, 9f * s)
-        c.drawPath(path, p)
-        p.style = Paint.Style.FILL
-        p.color = Color.rgb(59, 130, 246)
-        rect.set(-6f * s, -15f * s, 5.5f * s, 1f * s)
-        c.drawRoundRect(rect, 4f * s, 4f * s, p)
-        p.color = Color.rgb(253, 230, 138)
-        rect.set(-5f * s, -15f * s, 4.5f * s, -8f * s)
-        c.drawRoundRect(rect, 3f * s, 3f * s, p)
-        p.style = Paint.Style.STROKE
-        p.strokeWidth = 3.8f * s
-        p.color = Color.rgb(253, 230, 138)
-        c.drawLine(1.5f * s, -11f * s, 12f * s, -7.5f * s, p)
-        p.style = Paint.Style.FILL
-        p.color = Color.rgb(243, 199, 163)
-        c.drawCircle(12.5f * s, -7.5f * s, 2.2f * s, p)
-        c.drawCircle(0f, -21.5f * s, 6.2f * s, p)
-        p.color = Color.rgb(31, 41, 55)
-        c.drawCircle(2.8f * s, -22f * s, 0.9f * s, p)
-        // Straw hat
-        p.color = Color.rgb(234, 179, 8)
-        rect.set(-10.5f * s, -27.5f * s, 10.5f * s, -22.9f * s)
-        c.drawOval(rect, p)
-        p.color = Color.rgb(202, 138, 4)
-        rect.set(-5.8f * s, -31.6f * s, 5.8f * s, -20f * s)
-        c.drawArc(rect, 180f, 180f, true, p)
-        p.color = Color.rgb(220, 38, 38)
-        c.drawRect(-5.6f * s, -26.8f * s, 5.6f * s, -25f * s, p)
+        c.translate(rwX, rwY)
+        c.rotate(Math.toDegrees(mowerWheelAng.toDouble()).toFloat())
+        rect.set(-rwDrawR, -rwDrawR, rwDrawR, rwDrawR)
+        c.drawBitmap(rwBmp, null, rect, pBg)
         c.restore()
 
-        // Seat & rear catcher bag
-        p.color = Color.rgb(31, 41, 55)
-        rect.set(-21f * s, -26f * s, -15.5f * s, -15f * s)
-        c.drawRoundRect(rect, 2.2f * s, 2.2f * s, p)
-        rect.set(-21f * s, -17.5f * s, -8f * s, -13.5f * s)
-        c.drawRoundRect(rect, 1.8f * s, 1.8f * s, p)
-        p.color = Color.rgb(51, 65, 85)
-        path.reset()
-        path.moveTo(-22f * s, -15f * s); path.lineTo(-32f * s, -17f * s); path.lineTo(-30f * s, -6f * s); path.lineTo(-20f * s, -7f * s)
-        path.close()
-        c.drawPath(path, p)
+        c.save()
+        c.translate(fwX, fwY)
+        c.rotate(Math.toDegrees((mowerWheelAng * (rwR / fwR)).toDouble()).toFloat())
+        rect.set(-fwDrawR, -fwDrawR, fwDrawR, fwDrawR)
+        c.drawBitmap(fwBmp, null, rect, pBg)
+        c.restore()
 
-        // Classic red tractor body & hood
-        p.color = Color.rgb(200, 30, 30)
-        path.reset()
-        path.moveTo(-21f * s, -14f * s)
-        path.lineTo(1f * s, -14f * s)
-        path.lineTo(4f * s, -21.5f * s)
-        path.lineTo(22f * s, -21f * s)
-        path.quadTo(27f * s, -20.5f * s, 26.5f * s, -12f * s)
-        path.lineTo(25f * s, -8.5f * s)
-        path.lineTo(-21f * s, -8.5f * s)
-        path.close()
-        c.drawPath(path, p)
-        p.color = Color.rgb(239, 68, 68)
-        c.drawRect(5f * s, -20f * s, 22f * s, -17f * s, p)
-        p.color = Color.rgb(250, 204, 21)
-        c.drawRect(-19f * s, -13.2f * s, 25f * s, -11.4f * s, p)
-        p.color = Color.rgb(31, 41, 55)
-        for (g in 0 until 3) c.drawRect((10f + g * 3.8f) * s, -17f * s, (12f + g * 3.8f) * s, -13.2f * s, p)
+        // 3. Hand-drawn gardener & classic red tractor body on spring suspension + basket grass entry
+        c.save()
+        c.translate(0f, chY)
+        c.rotate(suspTiltDeg)
+        rect.set(left, top, left + bw, top + bh)
+        c.drawBitmap(bBmp, null, rect, pBg)
 
-        // Steering column
-        p.style = Paint.Style.STROKE
-        p.color = Color.rgb(17, 24, 39)
-        p.strokeWidth = 2.4f * s
-        c.drawLine(4f * s, -19f * s, 1f * s, -29.5f * s, p)
-        p.strokeWidth = 2.2f * s
-        c.drawLine(-2.5f * s, -30.5f * s, 4.2f * s, -28.2f * s, p)
-        p.style = Paint.Style.FILL
-
-        // Headlight
-        p.color = if (nightF > 0.2f) Color.rgb(254, 240, 138) else Color.rgb(255, 251, 235)
-        c.drawCircle(26.2f * s, -15.5f * s, 2.3f * s, p)
-
-        // Wheels coupled strictly to ground distance
-        fun drawWheel(wx: Float, wy: Float, wr: Float, angRad: Float) {
+        // 3a. Fresh hand-drawn cut grass mound peeking inside the olive basket cavity
+        if (gsBmp != null && mowerBasketFill > 0.05f) {
             c.save()
-            c.translate(wx, wy)
-            c.rotate(Math.toDegrees(angRad.toDouble()).toFloat())
-            p.color = Color.rgb(24, 24, 27)
-            c.drawCircle(0f, 0f, wr, p)
-            p.color = Color.rgb(234, 179, 8)
-            c.drawCircle(0f, 0f, wr * 0.56f, p)
-            p.color = Color.rgb(63, 63, 70)
-            c.drawCircle(0f, 0f, wr * 0.22f, p)
-            p.style = Paint.Style.STROKE
-            p.strokeWidth = 1.3f * s
-            p.color = Color.rgb(113, 113, 122)
-            for (i in 0 until 6) {
-                val a = (i.toFloat() / 6f) * (PI.toFloat() * 2f)
-                c.drawLine(cos(a) * wr * 0.62f, sin(a) * wr * 0.62f, cos(a) * wr * 0.94f, sin(a) * wr * 0.94f, p)
-            }
-            p.style = Paint.Style.FILL
+            path.reset()
+            path.moveTo(left + 0.056f * bw, top + 0.563f * bh)
+            path.lineTo(left + 0.110f * bw, top + 0.534f * bh)
+            path.lineTo(left + 0.145f * bw, top + 0.547f * bh)
+            path.lineTo(left + 0.228f * bw, top + 0.585f * bh)
+            path.lineTo(left + 0.180f * bw, top + 0.595f * bh)
+            path.lineTo(left + 0.157f * bw, top + 0.612f * bh)
+            path.lineTo(left + 0.103f * bw, top + 0.590f * bh)
+            path.close()
+            c.clipPath(path)
+            val fillBob = sin(mowerSprayPhase * 1.6f) * mowerSprayAlpha * 1.6f * d
+            val fillRise = mowerBasketFill * 0.036f * bh
+            val mw = bw * 0.20f
+            val mh = mw * (0.29f / 0.46f)
+            val sx = (gsBmp.width * 0.34f).toInt()
+            val sy = (gsBmp.height * 0.69f).toInt()
+            val sw = (gsBmp.width * 0.46f).toInt()
+            val sh = (gsBmp.height * 0.29f).toInt()
+            srcRect.set(sx, sy, sx + sw, sy + sh)
+            dstRect.set(
+                left + 0.042f * bw,
+                top + 0.555f * bh - fillRise + fillBob,
+                left + 0.042f * bw + mw,
+                top + 0.555f * bh - fillRise + fillBob + mh
+            )
+            pBg.alpha = (min(0.95f, 0.45f + mowerBasketFill * 0.5f) * 255f).toInt().coerceIn(0, 255)
+            c.drawBitmap(gsBmp, srcRect, dstRect, pBg)
+            pBg.alpha = 255
             c.restore()
         }
-        drawWheel(-14.5f * s, -8.5f * s, 8.6f * s, mowerWheelAng)
-        drawWheel(18f * s, -6.2f * s, 6.2f * s, mowerWheelAng * (8.6f / 6.2f))
+
+        // 3b. Over-the-top grass wave crest & flying blades/clovers plunging cleanly BEHIND the front basket lip
+        if (gsBmp != null && (mowerSprayAlpha > 0.03f || hasFrontClips)) {
+            c.save()
+            path.reset()
+            path.moveTo(left - 0.42f * bw, top - 0.35f * bh)
+            path.lineTo(left + 0.36f * bw, top - 0.35f * bh)
+            path.lineTo(left + 0.36f * bw, top + 0.585f * bh)
+            path.lineTo(left + 0.228f * bw, top + 0.585f * bh)
+            path.lineTo(left + 0.180f * bw, top + 0.595f * bh)
+            path.lineTo(left + 0.157f * bw, top + 0.612f * bh)
+            path.lineTo(left + 0.103f * bw, top + 0.590f * bh)
+            path.lineTo(left + 0.056f * bw, top + 0.563f * bh)
+            path.lineTo(left + 0.044f * bw, top + 0.565f * bh)
+            path.lineTo(left + 0.031f * bw, top + 0.664f * bh)
+            path.lineTo(left + 0.010f * bw, top + 0.850f * bh)
+            path.lineTo(left - 0.42f * bw, top + 0.850f * bh)
+            path.close()
+            c.clipPath(path)
+
+            if (mowerSprayAlpha > 0.03f) {
+                val cw = bw * 0.329f
+                val ch = cw / 1.2228f
+                val ph = mowerSprayPhase * 1.1f
+                val pulse = 0.5f + 0.5f * sin(ph)
+                val crestAlpha = mowerSprayAlpha * (0.68f + 0.30f * pulse)
+                val liftY = -pulse * 3.0f * d
+                val sc = 0.96f + pulse * 0.07f
+                srcRect.set(0, 0, gsBmp.width, (gsBmp.height * 0.66f).toInt())
+                dstRect.set(-cw * 0.5f, -ch * 0.5f, cw * 0.5f, -ch * 0.5f + ch * 0.66f)
+                pBg.alpha = (crestAlpha * 255f).toInt().coerceIn(0, 255)
+                c.save()
+                c.translate(left - 0.097f * bw + cw * 0.5f, top + 0.386f * bh + liftY + ch * 0.5f)
+                c.rotate(Math.toDegrees((sin(ph * 0.9f) * 0.05f + 0.05f).toDouble()).toFloat())
+                c.scale(-sc, sc)
+                c.drawBitmap(gsBmp, srcRect, dstRect, pBg)
+                c.restore()
+            }
+
+            // Front-pass hand-drawn grass blades, leaves & clovers arching over rim and disappearing inside basket
+            val iw = gsBmp.width.toFloat()
+            val ih = gsBmp.height.toFloat()
+            for (cl in mowerClippings) {
+                if (cl.p < 0.28f) continue
+                val tB = cl.p
+                val inv = 1f - tB
+                val ln = cl.lane
+                val p0x = left + (0.045f + ln * 0.032f) * bw
+                val p0y = top + (0.80f + ln * 0.030f) * bh
+                val p1x = left + (-0.115f + ln * 0.040f) * bw
+                val p1y = top + (0.56f - ln * 0.050f) * bh
+                val p2x = left + (0.010f + ln * 0.042f) * bw
+                val p2y = top + (0.27f + ln * 0.035f) * bh
+                val p3x = left + (0.132f + ln * 0.038f) * bw
+                val p3y = top + (0.625f + ln * 0.015f) * bh
+                val bx = inv * inv * inv * p0x + 3f * inv * inv * tB * p1x + 3f * inv * tB * tB * p2x + tB * tB * tB * p3x
+                val by = inv * inv * inv * p0y + 3f * inv * inv * tB * p1y + 3f * inv * tB * tB * p2y + tB * tB * tB * p3y
+                val dx = 3f * inv * inv * (p1x - p0x) + 6f * inv * tB * (p2x - p1x) + 3f * tB * tB * (p3x - p2x)
+                val dy = 3f * inv * inv * (p1y - p0y) + 6f * inv * tB * (p2y - p1y) + 3f * tB * tB * (p3y - p2y)
+                val tang = kotlin.math.atan2(dy.toDouble(), dx.toDouble()).toFloat()
+                val si = cl.sprite
+                val sx = (mowerClipU0[si] * iw).toInt()
+                val sy = (mowerClipV0[si] * ih).toInt()
+                val sw = (mowerClipUW[si] * iw).toInt()
+                val sh = (mowerClipVH[si] * ih).toInt()
+                val maxDim = max(sw, sh).toFloat()
+                val ds = (bw * 0.095f * cl.scale * (0.85f + sin(tB * Math.PI.toFloat()) * 0.30f)) / max(1f, maxDim)
+                val dw = sw * ds
+                val dh = sh * ds
+                val fadeOut = if (tB > 0.88f) max(0f, (1f - tB) / 0.12f) else 1f
+                pBg.alpha = (fadeOut * 0.96f * 255f).toInt().coerceIn(0, 255)
+                srcRect.set(sx, sy, sx + sw, sy + sh)
+                dstRect.set(-dw * 0.5f, -dh * 0.5f, dw * 0.5f, dh * 0.5f)
+                c.save()
+                c.translate(bx, by)
+                c.rotate(Math.toDegrees((tang + cl.phase + tB * cl.spin + sin(tB * 9f + cl.phase) * 0.25f).toDouble()).toFloat())
+                c.drawBitmap(gsBmp, srcRect, dstRect, pBg)
+                c.restore()
+            }
+            pBg.alpha = 255
+            c.restore()
+        }
+
+        c.restore()
+
+        // Subtle dusk/night headlight lens & ruby rear taillight glow
+        if (nightF > 0.16f || duskF > 0.28f) {
+            val bulbA = min(0.85f, max(nightF * 0.85f, duskF * 0.45f))
+            p.color = Color.argb((bulbA * 255f).toInt().coerceIn(0, 220), 255, 248, 196)
+            c.drawCircle(hlX + 1.5f * d, hlY, 3.6f * d, p)
+            p.color = Color.argb((bulbA * 184f).toInt().coerceIn(0, 175), 255, 70, 70)
+            c.drawCircle(tlX, tlY, 3.8f * d, p)
+            p.color = Color.argb((bulbA * 140f).toInt().coerceIn(0, 140), 255, 160, 160)
+            c.drawCircle(tlX, tlY, 1.9f * d, p)
+        }
 
         c.restore()
     }

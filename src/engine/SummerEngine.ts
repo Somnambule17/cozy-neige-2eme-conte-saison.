@@ -1,4 +1,12 @@
 import type { CozySettings } from '../types/cozy';
+import {
+  drawRigCrab,
+  drawRigDolphin,
+  drawRigSeagull,
+  drawRigSummerKid,
+  drawRigSummerMan,
+  drawRigSummerWoman,
+} from './SpriteRig';
 
 interface RGB {
   r: number;
@@ -260,6 +268,33 @@ export class SummerEngine {
   private d = 1;
   private t = 0;
   private bgImg: HTMLImageElement | null = null;
+  private smManImg: HTMLImageElement | null = null;
+  private smWomanImg: HTMLImageElement | null = null;
+  private smKidImg: HTMLImageElement | null = null;
+  private smBallImg: HTMLImageElement | null = null;
+  private smDolphinImg: HTMLImageElement | null = null;
+  private smCrabImg: HTMLImageElement | null = null;
+  private smGullUpImg: HTMLImageElement | null = null;
+  private smGullDownImg: HTMLImageElement | null = null;
+  private smSpritesStarted = false;
+
+  private ensureSummerSprites() {
+    if (this.smSpritesStarted || typeof Image === 'undefined') return;
+    this.smSpritesStarted = true;
+    const loadImg = (src: string, cb: (img: HTMLImageElement) => void) => {
+      const img = new Image();
+      img.onload = () => cb(img);
+      img.src = src;
+    };
+    loadImg('/assets/summer_drawn/summer_man.png', (img) => (this.smManImg = img));
+    loadImg('/assets/summer_drawn/summer_woman.png', (img) => (this.smWomanImg = img));
+    loadImg('/assets/summer_drawn/summer_kid.png', (img) => (this.smKidImg = img));
+    loadImg('/assets/summer_drawn/beach_ball.png', (img) => (this.smBallImg = img));
+    loadImg('/assets/summer_drawn/dolphin.png', (img) => (this.smDolphinImg = img));
+    loadImg('/assets/summer_drawn/crab.png', (img) => (this.smCrabImg = img));
+    loadImg('/assets/summer_drawn/seagull_up.png', (img) => (this.smGullUpImg = img));
+    loadImg('/assets/summer_drawn/seagull_down.png', (img) => (this.smGullDownImg = img));
+  }
   private dimAlpha = 0.3;
   private batterySaver = false;
 
@@ -1930,71 +1965,37 @@ export class SummerEngine {
   }
 
   private drawDolphins(c: CanvasRenderingContext2D) {
+    this.ensureSummerSprites();
+    if (!this.smDolphinImg || !this.smDolphinImg.complete || this.smDolphinImg.naturalWidth === 0) return;
     for (const dl of this.dolphins) {
-      const s = this.d * 1.05;
-      const tailFlex = Math.sin(this.t * 10 + dl.x * 0.05) * 0.28;
+      const s = this.d * 1.15 * dl.scale;
+      const w = 68 * s;
+      const h = w * (this.smDolphinImg.naturalHeight / this.smDolphinImg.naturalWidth);
       c.save();
       c.translate(dl.x, dl.y);
-      c.scale(dl.dir * dl.scale, dl.scale);
+      c.scale(dl.dir, 1);
       c.rotate(dl.rot);
-
-      // Articulated tail peduncle & flexing horizontal flukes
-      c.save();
-      c.translate(-17 * s, 0.5 * s);
-      c.rotate(tailFlex);
-      c.fillStyle = '#3B5C78';
-      c.beginPath();
-      c.moveTo(2 * s, -4.5 * s); c.lineTo(-10 * s, -2 * s); c.lineTo(-10 * s, 2 * s); c.lineTo(2 * s, 4.5 * s); c.closePath(); c.fill();
-      c.translate(-10 * s, 0);
-      c.rotate(tailFlex * 0.8);
-      c.fillStyle = '#2B465E';
-      c.beginPath();
-      c.moveTo(2 * s, 0);
-      c.quadraticCurveTo(-8 * s, -10.5 * s, -10 * s, -9 * s);
-      c.quadraticCurveTo(-5 * s, -1 * s, -4 * s, 0);
-      c.quadraticCurveTo(-5 * s, 1 * s, -10 * s, 9 * s);
-      c.quadraticCurveTo(-8 * s, 10.5 * s, 2 * s, 0);
-      c.fill();
-      c.restore();
-
-      // Hydrodynamic body & bottlenose rostrum
-      c.fillStyle = '#476A8A';
-      c.beginPath();
-      c.moveTo(24 * s, 1.8 * s);
-      c.quadraticCurveTo(18 * s, -1.5 * s, 14 * s, -5 * s);
-      c.quadraticCurveTo(2 * s, -11.5 * s, -17 * s, -4 * s);
-      c.quadraticCurveTo(-17 * s, 4 * s, -6 * s, 6.8 * s);
-      c.quadraticCurveTo(10 * s, 8.2 * s, 19 * s, 3.8 * s);
-      c.quadraticCurveTo(22.5 * s, 3.5 * s, 24 * s, 1.8 * s);
-      c.fill();
-      // Cream-silver belly
-      c.fillStyle = '#DCE6F0';
-      c.beginPath(); c.ellipse(2 * s, 4 * s, 14 * s, 3.2 * s, -0.05, 0, Math.PI * 2); c.fill();
-      // Wet dorsal highlight
-      c.strokeStyle = 'rgba(255,255,255,0.42)'; c.lineWidth = 1.6 * s;
-      c.beginPath(); c.moveTo(-10 * s, -5.5 * s); c.quadraticCurveTo(2 * s, -8.5 * s, 11 * s, -5 * s); c.stroke();
-      // Falcate dorsal fin & curved pectoral flipper
-      c.fillStyle = '#334E68';
-      c.beginPath(); c.moveTo(-5 * s, -7 * s); c.quadraticCurveTo(-8 * s, -17 * s, -12 * s, -15 * s); c.quadraticCurveTo(-7 * s, -10 * s, 3 * s, -7 * s); c.closePath(); c.fill();
-      c.beginPath(); c.moveTo(5 * s, 4 * s); c.quadraticCurveTo(-1 * s, 12.5 * s, -5 * s, 11 * s); c.quadraticCurveTo(-1 * s, 6.5 * s, 1 * s, 3 * s); c.closePath(); c.fill();
-      // Eye & smile line
-      c.fillStyle = '#0F172A'; c.beginPath(); c.arc(14 * s, -0.8 * s, 1.2 * s, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#FFFFFF'; c.beginPath(); c.arc(13.7 * s, -1.2 * s, 0.35 * s, 0, Math.PI * 2); c.fill();
-      c.strokeStyle = '#1E293B'; c.lineWidth = 0.8 * s; c.beginPath(); c.moveTo(16.5 * s, 2.2 * s); c.quadraticCurveTo(20 * s, 2.6 * s, 23 * s, 1.8 * s); c.stroke();
+      drawRigDolphin(c, this.smDolphinImg, -w * 0.5, -h * 0.5, w, h, this.t * 8.5 + dl.x * 0.04);
       c.restore();
     }
   }
 
   private drawChars(c: CanvasRenderingContext2D) {
-    for (const ch of this.chars) {
-      const s = ch.size * this.d * 1.08;
+    this.ensureSummerSprites();
+    const ready = (img: HTMLImageElement | null) => img && img.complete && img.naturalWidth > 0;
+    for (let idx = 0; idx < this.chars.length; idx++) {
+      const ch = this.chars[idx];
+      const pick = idx % 3;
+      const img = pick === 0 ? this.smManImg : pick === 1 ? this.smWomanImg : this.smKidImg;
+      if (!ready(img)) continue;
+      const s = ch.size * this.d * 1.15;
       const gy = ch.groundY - ch.jumpY;
       const walking = (ch.mode === 0 || ch.mode === 1) && (ch.pauseTimer ?? 0) <= 0 && Math.abs(ch.targetX - ch.x) > 10 * this.d;
       const ph = ch.phase * 1.15;
-      const breath = Math.sin(this.t * 2.2 + ch.size * 6) * 0.45 * s;
-      const bob = walking ? Math.abs(Math.sin(ph)) * 1.9 * s : breath * 0.5;
-      const air = ch.jumpY > 1 * this.d;
-      const lean = walking ? 0.07 : ch.mode === 2 ? 0.14 : 0.02;
+      const bob = walking ? Math.abs(Math.sin(ph)) * 3.0 * s : Math.sin(this.t * 2.1 + idx) * 0.8 * s;
+      const swayRot = walking ? Math.sin(ph) * 0.055 : Math.sin(this.t * 1.8 + idx) * 0.025;
+      const h = (pick === 2 ? 58 : 76) * s;
+      const w = h * (img!.naturalWidth / img!.naturalHeight);
 
       if (ch.mode === 2) {
         c.fillStyle = '#DFBA78';
@@ -2007,245 +2008,95 @@ export class SummerEngine {
         c.beginPath(); c.moveTo(ch.x + ch.dir * 30 * s, ch.groundY - 30 * s); c.lineTo(ch.x + ch.dir * 39 * s, ch.groundY - 26 * s); c.lineTo(ch.x + ch.dir * 30 * s, ch.groundY - 22 * s); c.fill();
       }
       const shS = clamp(1 - ch.jumpY / (160 * this.d), 0.35, 1);
-      c.fillStyle = `rgba(0,0,0,${(0.2 * shS).toFixed(3)})`;
-      c.beginPath(); c.ellipse(ch.x, ch.groundY + 3 * s, 11.5 * s * shS, 3.2 * s * shS, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = `rgba(0,0,0,${(0.22 * shS).toFixed(3)})`;
+      c.beginPath();
+      c.ellipse(ch.x, ch.groundY + 3 * s, 15 * s * shS, 3.6 * s * shS, 0, 0, Math.PI * 2);
+      c.fill();
 
       c.save();
       c.translate(ch.x, gy - bob);
       c.scale(ch.dir, 1);
-
-      // Articulated 2-segment legs with walking stride & flip-flop sandals
-      const legA = air ? 0.35 : (walking ? Math.sin(ph) * 0.42 : 0.05);
-      const bend1 = air ? -0.45 : (walking ? Math.max(0, -Math.cos(ph)) * 0.52 : 0.05);
-      const bend2 = air ? -0.45 : (walking ? Math.max(0, Math.cos(ph)) * 0.52 : 0.05);
-      this.drawLimb2(c, -2 * s, -16 * s, -legA, 8.6 * s, -bend2, 8.2 * s, 4.3 * s, 3.5 * s, 'rgba(0,0,0,0.16)', ch.skin, '#6B4423', 2.6 * s);
-      this.drawLimb2(c, 2 * s, -16 * s, legA, 8.6 * s, -bend1, 8.2 * s, 4.6 * s, 3.7 * s, ch.skin, ch.skin, '#8D5B34', 2.8 * s);
-
-      // Torso group with gentle lean
-      c.save();
-      c.translate(0, -16 * s);
-      c.rotate(lean);
-
-      // Back swinging arm (shaded)
-      const backArm = ch.mode === 1 ? -0.5 + Math.sin(this.t * 3.8 + ph * 0.4) * 0.22 : (walking ? legA * 0.65 : -0.14 + Math.sin(this.t * 1.8 + ch.size * 5) * 0.06);
-      this.drawLimb2(c, -2.5 * s, -12.5 * s, backArm, 6.8 * s, 0.36, 6.2 * s, 3.4 * s, 2.7 * s, 'rgba(0,0,0,0.18)', ch.skin, ch.skin, 1.8 * s);
-
-      // Contoured summer shirt/swimsuit + beach shorts hem & side shading
-      c.fillStyle = ch.outfit;
-      c.beginPath();
-      c.moveTo(-6.8 * s, -13.5 * s);
-      c.quadraticCurveTo(0, -15.2 * s, 6.8 * s, -13.5 * s);
-      c.lineTo(6.3 * s, 1.2 * s);
-      c.quadraticCurveTo(0, 2.6 * s, -6.3 * s, 1.2 * s);
-      c.closePath();
-      c.fill();
-      c.fillStyle = 'rgba(0,0,0,0.12)';
-      c.beginPath();
-      c.moveTo(-6.8 * s, -13.5 * s); c.lineTo(-1.2 * s, -14 * s); c.lineTo(-1.2 * s, 1.8 * s); c.lineTo(-6.3 * s, 1.2 * s); c.closePath(); c.fill();
-      // Crisp summer stripe & shorts trim
-      c.fillStyle = 'rgba(255,255,255,0.28)';
-      c.fillRect(-6.4 * s, -5.2 * s, 12.8 * s, 1.9 * s);
-      c.fillStyle = '#1E293B';
-      c.fillRect(-6.3 * s, -0.5 * s, 12.6 * s, 2.6 * s);
-
-      // Neck with chin shadow
-      c.fillStyle = ch.skin; c.fillRect(-2.1 * s, -18.2 * s, 4.2 * s, 4.9 * s);
-      c.fillStyle = 'rgba(0,0,0,0.16)'; c.fillRect(-2.1 * s, -18.2 * s, 4.2 * s, 1.4 * s);
-
-      // Sculpted profile head
-      c.save();
-      c.translate(0.3 * s, -22.8 * s);
-      c.rotate(ch.lookTilt ?? 0);
-
-      // Back hair volume
-      c.fillStyle = '#3B2314';
-      c.beginPath(); c.ellipse(-3.6 * s, 0.8 * s, 4.5 * s, 5.8 * s, 0.12, 0, Math.PI * 2); c.fill();
-
-      // Face contour with sculpted nose tip & chin
-      c.fillStyle = ch.skin;
-      c.beginPath();
-      c.arc(0, -0.5 * s, 7.0 * s, Math.PI * 0.8, Math.PI * 2.02);
-      c.lineTo(7.2 * s, 0.3 * s);
-      c.lineTo(8.3 * s, 1.4 * s);
-      c.lineTo(7.0 * s, 2.1 * s);
-      c.quadraticCurveTo(6.3 * s, 5.4 * s, 2.0 * s, 6.2 * s);
-      c.quadraticCurveTo(-4.0 * s, 6.0 * s, -6.0 * s, 1.4 * s);
-      c.closePath();
-      c.fill();
-
-      // Ear + subtle smile
-      c.beginPath(); c.ellipse(-5.4 * s, 0.8 * s, 1.4 * s, 2.0 * s, -0.1, 0, Math.PI * 2); c.fill();
-      c.strokeStyle = 'rgba(120, 50, 35, 0.48)'; c.lineWidth = 0.85 * s; c.lineCap = 'round';
-      c.beginPath(); c.moveTo(4.0 * s, 3.8 * s); c.quadraticCurveTo(5.4 * s, 4.3 * s, 6.4 * s, 3.5 * s); c.stroke();
-
-      // Sleek sunglasses with temple arm & reflection
-      c.strokeStyle = '#0F172A'; c.lineWidth = 1.1 * s;
-      c.beginPath(); c.moveTo(-4.2 * s, -0.8 * s); c.lineTo(0.8 * s, -0.9 * s); c.stroke();
-      c.fillStyle = '#0F172A';
-      c.beginPath(); c.roundRect(0.6 * s, -2.5 * s, 6.6 * s, 3.1 * s, 1.2 * s); c.fill();
-      c.fillStyle = 'rgba(255,255,255,0.52)';
-      c.fillRect(1.6 * s, -1.9 * s, 1.8 * s, 1.1 * s);
-
-      // Soft curved sun hat ribbon hanging naturally downward
-      const ribSway = Math.sin(this.t * 4.2 + ch.size * 9) * 2.0 * s - this.wind * 0.04 * s;
-      c.strokeStyle = ch.outfit; c.lineWidth = 2.0 * s; c.lineCap = 'round';
-      c.beginPath();
-      c.moveTo(-6.4 * s, -4.4 * s);
-      c.quadraticCurveTo(-9.8 * s + ribSway * 0.4, -1.0 * s, -10.8 * s + ribSway, 4.2 * s);
-      c.stroke();
-
-      // Sun hat with shaded underside brim
-      c.fillStyle = 'rgba(0,0,0,0.18)';
-      c.beginPath(); c.ellipse(0, -3.9 * s, 13.0 * s, 3.0 * s, -0.05, 0, Math.PI * 2); c.fill();
-      c.fillStyle = ch.hatColor;
-      c.beginPath(); c.ellipse(0, -4.5 * s, 13.2 * s, 3.0 * s, -0.05, 0, Math.PI * 2); c.fill();
-      c.beginPath(); c.arc(0, -4.5 * s, 7.2 * s, Math.PI, 0); c.fill();
-      c.fillStyle = ch.outfit; c.fillRect(-7.0 * s, -6.2 * s, 14 * s, 1.8 * s);
-      c.restore(); // end head
-
-      // Mode-specific articulated front arm
-      if (ch.mode === 1) {
-        const wave = Math.sin(this.t * 4.4 + ph * 0.4) * 0.3;
-        this.drawLimb2(c, 2.4 * s, -12 * s, 0.85 + wave, 6.8 * s, 0.78, 6.2 * s, 3.6 * s, 2.9 * s, ch.skin, ch.skin, ch.skin, 1.9 * s);
-      } else if (ch.mode === 2) {
-        const scoop = Math.sin(this.t * 3.8 + ph * 0.5) * 0.25;
-        this.drawLimb2(c, 2.4 * s, -12 * s, 0.45 + scoop, 6.8 * s, 0.5, 6.2 * s, 3.6 * s, 2.9 * s, ch.skin, ch.skin, ch.skin, 1.9 * s);
-        c.fillStyle = '#F59E0B'; c.fillRect(10 * s, -3 * s + scoop * 5 * s, 4 * s, 6 * s);
+      c.rotate(swayRot * 0.45 + (ch.mode === 2 ? 0.06 : 0));
+      if (pick === 0) {
+        drawRigSummerMan(c, img, -w * 0.5, -h * 0.96, w, h, ph, walking, this.t, idx);
+      } else if (pick === 1) {
+        drawRigSummerWoman(c, img, -w * 0.5, -h * 0.96, w, h, ph, walking, ch.mode === 1, this.t, idx);
       } else {
-        this.drawLimb2(c, 2.4 * s, -12 * s, walking ? -legA * 0.65 : 0.16 + Math.sin(this.t * 1.6 + ch.size * 6) * 0.06, 6.8 * s, 0.4, 6.2 * s, 3.6 * s, 2.9 * s, ch.skin, ch.skin, ch.skin, 1.9 * s);
+        drawRigSummerKid(c, img, -w * 0.5, -h * 0.96, w, h, ph, walking, ch.mode === 2, this.t, idx);
       }
-      c.restore(); // end torso
       c.restore();
     }
   }
 
   private drawBeachBall(c: CanvasRenderingContext2D) {
     if (!this.ball.active) return;
+    this.ensureSummerSprites();
+    if (!this.smBallImg || !this.smBallImg.complete || this.smBallImg.naturalWidth === 0) return;
+    const sz = this.ball.r * 2.15;
     c.save();
     c.translate(this.ball.x, this.ball.y);
     c.rotate(this.ball.rot);
-    const cols = ['#EF4444', '#FFFFFF', '#38BDF8', '#FACC15'];
-    for (let i = 0; i < 4; i++) {
-      c.fillStyle = cols[i];
-      c.beginPath();
-      c.moveTo(0, 0);
-      c.arc(0, 0, this.ball.r, (i * Math.PI) / 2, ((i + 1) * Math.PI) / 2);
-      c.closePath();
-      c.fill();
-    }
-    c.fillStyle = '#FFFFFF';
-    c.beginPath(); c.arc(0, 0, this.ball.r * 0.25, 0, Math.PI * 2); c.fill();
+    c.drawImage(this.smBallImg, -sz * 0.5, -sz * 0.5, sz, sz);
     c.restore();
   }
 
   private drawCrabs(c: CanvasRenderingContext2D) {
+    this.ensureSummerSprites();
+    if (!this.smCrabImg || !this.smCrabImg.complete || this.smCrabImg.naturalWidth === 0) return;
     for (const cr of this.crabs) {
-      const s = cr.size * this.d * 1.08;
+      const s = cr.size * this.d * 1.15;
       const cy = cr.groundY - cr.jumpY;
       const shS = clamp(1 - cr.jumpY / (200 * this.d), 0.35, 1);
+      const w = 42 * s;
+      const h = w * (this.smCrabImg.naturalHeight / this.smCrabImg.naturalWidth);
+      const walking = cr.state === 'walk' || cr.state === 'drag';
+      const scuttle = walking ? Math.sin(cr.state === 'drag' ? this.t * 22 : cr.phase * 2.2) * 0.09 : Math.sin(this.t * 2.8 + cr.phase) * 0.025;
+      const bob = walking ? Math.abs(Math.sin(cr.phase * 2.2)) * 1.8 * s : 0;
+      const snapScale = 1 + cr.clawSnap * 0.08 * Math.abs(Math.sin(this.t * 12));
+
       c.fillStyle = `rgba(0,0,0,${(0.24 * shS).toFixed(3)})`;
-      c.beginPath(); c.ellipse(cr.x, cr.groundY + 3 * s, 14.5 * s * shS, 4 * s * shS, 0, 0, Math.PI * 2); c.fill();
+      c.beginPath();
+      c.ellipse(cr.x, cr.groundY + 3 * s, w * 0.38 * shS, 4 * s * shS, 0, 0, Math.PI * 2);
+      c.fill();
 
       c.save();
-      c.translate(cr.x, cy);
-      if (cr.state === 'drag') c.rotate(Math.sin(this.t * 16) * 0.14);
-
-      // 6 articulated 2-jointed walking legs with alternating wave gait!
-      const walking = cr.state === 'walk' || cr.state === 'drag';
-      const rate = cr.state === 'drag' ? this.t * 22 : cr.phase * 1.6;
-      for (const side of [-1, 1]) {
-        for (let li = 0; li < 3; li++) {
-          const swing = walking ? Math.sin(rate + li * 1.4 + (side < 0 ? 0.8 : 0)) * (cr.state === 'drag' ? 0.45 : 0.28) : 0;
-          const bx = side * (7.5 - li * 0.8) * s;
-          const by = (-5.5 + li * 2) * s;
-          const kx = bx + side * (5.5 + li * 0.5) * s;
-          const ky = by - (2.8 - li * 0.5) * s + swing * 4 * s;
-          const fx = kx + side * 4.2 * s;
-          const fy = by + (6.5 + li * 0.8) * s + swing * 5 * s;
-          c.strokeStyle = cr.color; c.lineWidth = 2.1 * s; c.lineCap = 'round';
-          c.beginPath(); c.moveTo(bx, by); c.lineTo(kx, ky); c.lineTo(fx, fy); c.stroke();
-        }
-      }
-
-      // Hinged cheliped arms + opening/closing articulated pincers!
-      const snapOpen = 0.25 + Math.abs(Math.sin(this.t * 12)) * cr.clawSnap * 0.72;
-      for (const side of [-1, 1]) {
-        const elbowX = side * 12.5 * s;
-        const elbowY = -8.5 * s;
-        const wristX = side * 13.5 * s;
-        const wristY = -14.5 * s;
-        c.strokeStyle = cr.color; c.lineWidth = 3 * s; c.lineCap = 'round';
-        c.beginPath(); c.moveTo(side * 7 * s, -7 * s); c.lineTo(elbowX, elbowY); c.lineTo(wristX, wristY); c.stroke();
-        c.save();
-        c.translate(wristX, wristY);
-        c.scale(side, 1);
-        c.fillStyle = cr.accent;
-        // Lower fixed claw
-        c.beginPath(); c.arc(0, 0, 4.4 * s, 0.2, Math.PI + 0.3); c.lineTo(4.5 * s, -0.5 * s); c.closePath(); c.fill();
-        // Upper hinged pincer jaw
-        c.save();
-        c.rotate(-snapOpen);
-        c.beginPath(); c.arc(0, 0, 4.4 * s, Math.PI, Math.PI * 2); c.lineTo(-1 * s, -1 * s); c.closePath(); c.fill();
-        c.restore();
-        c.restore();
-      }
-
-      // Carapace with subtle ridges & highlight
-      c.fillStyle = cr.color;
-      c.beginPath(); c.ellipse(0, -7.2 * s, 11.8 * s, 7.8 * s, 0, 0, Math.PI * 2); c.fill();
-      c.fillStyle = 'rgba(255,255,255,0.22)';
-      c.beginPath(); c.ellipse(-2 * s, -10.5 * s, 6.2 * s, 2.5 * s, -0.1, 0, Math.PI * 2); c.fill();
-
-      // Independent swaying eyestalks with glossy eyes
-      const eyeSway = Math.sin(this.t * 3.5 + cr.phase) * 0.14;
-      for (const side of [-1, 1]) {
-        c.save();
-        c.translate(side * 4 * s, -12 * s);
-        c.rotate(side * 0.15 + eyeSway);
-        c.strokeStyle = cr.color; c.lineWidth = 2 * s;
-        c.beginPath(); c.moveTo(0, 0); c.lineTo(0, -4.8 * s); c.stroke();
-        c.fillStyle = '#0F172A'; c.beginPath(); c.arc(0, -5.2 * s, 1.9 * s, 0, Math.PI * 2); c.fill();
-        c.fillStyle = '#FFFFFF'; c.beginPath(); c.arc(-0.5 * s, -5.8 * s, 0.55 * s, 0, Math.PI * 2); c.fill();
-        c.restore();
-      }
+      c.translate(cr.x, cy - bob);
+      c.rotate(scuttle * 0.45);
+      drawRigCrab(
+        c,
+        this.smCrabImg,
+        -w * 0.5,
+        -h * 0.90,
+        w,
+        h,
+        cr.state === 'drag' ? this.t * 22 : cr.phase * 2.2,
+        walking,
+        cr.clawSnap,
+        this.t,
+        cr.phase
+      );
       c.restore();
     }
   }
 
   private drawSeagulls(c: CanvasRenderingContext2D) {
-    const mantle = this.nightF > 0.5 ? '#94A3B8' : '#64748B';
-    const white = this.nightF > 0.5 ? '#E2E8F0' : '#FFFFFF';
+    this.ensureSummerSprites();
+    const ready = (img: HTMLImageElement | null) => img && img.complete && img.naturalWidth > 0;
     for (const g of this.gulls) {
-      const s = 1.05 * this.d * g.scale;
+      const flap = Math.sin(g.wingPhase);
+      const img = flap >= 0 ? this.smGullUpImg : this.smGullDownImg;
+      if (!ready(img)) continue;
+      const s = 1.15 * this.d * g.scale;
       const dir = g.vx >= 0 ? 1 : -1;
-      const p1 = Math.sin(g.wingPhase);
-      const p2 = Math.sin(g.wingPhase - 0.85);
-      const wristY = -p1 * 10 * s;
-      const tipY = wristY - p2 * 10.5 * s;
+      const w = (flap >= 0 ? 48 : 54) * s;
+      const h = w * (img!.naturalHeight / img!.naturalWidth);
+      const bobY = flap * 2.8 * s;
 
       c.save();
-      c.translate(g.x, g.y);
+      c.translate(g.x, g.y + bobY);
       c.scale(dir, 1);
-
-      // Far wing (behind body)
-      c.fillStyle = mantle;
-      c.beginPath(); c.moveTo(0, -1 * s); c.lineTo(-4 * s, wristY * 0.8 - 2 * s); c.lineTo(-12 * s, tipY * 0.72 - 1 * s); c.lineTo(-7 * s, 0); c.closePath(); c.fill();
-
-      // Fanned white tail
-      c.fillStyle = white;
-      c.beginPath(); c.moveTo(-6 * s, 0); c.lineTo(-13 * s, -2.5 * s); c.lineTo(-13 * s, 2.5 * s); c.closePath(); c.fill();
-      // White gull body & head
-      c.beginPath(); c.ellipse(0, 0, 7.8 * s, 3.1 * s, 0, 0, Math.PI * 2); c.fill();
-      c.beginPath(); c.arc(7.5 * s, -1.5 * s, 2.6 * s, 0, Math.PI * 2); c.fill();
-      // Yellow-orange beak
-      c.fillStyle = '#F59E0B';
-      c.beginPath(); c.moveTo(9.8 * s, -2.2 * s); c.lineTo(14 * s, -1 * s); c.lineTo(9.8 * s, -0.3 * s); c.closePath(); c.fill();
-
-      // Iconic bent-wrist 2-segment gull wing with black wingtips
-      c.fillStyle = mantle;
-      c.beginPath(); c.moveTo(2.5 * s, -0.5 * s); c.lineTo(-2 * s, wristY - 2.5 * s); c.lineTo(-7 * s, wristY * 0.65 + 1.5 * s); c.lineTo(-4.5 * s, 1.8 * s); c.closePath(); c.fill();
-      c.fillStyle = '#1E293B';
-      c.beginPath(); c.moveTo(-2 * s, wristY - 2.5 * s); c.lineTo(-12.5 * s, tipY - 1.5 * s); c.lineTo(-15.5 * s, tipY + 1.8 * s); c.lineTo(-7 * s, wristY * 0.65 + 1.5 * s); c.closePath(); c.fill();
+      c.rotate(flap * 0.05);
+      drawRigSeagull(c, img, -w * 0.5, -h * 0.5, w, h, flap, flap >= 0);
       c.restore();
     }
   }

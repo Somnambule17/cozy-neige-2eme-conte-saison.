@@ -1822,6 +1822,42 @@ class SnowWallpaperService : WallpaperService() {
         private val plowPhoto: Bitmap? by lazy {
             try { BitmapFactory.decodeResource(this@SnowWallpaperService.resources, R.drawable.plow) } catch (e: Throwable) { null }
         }
+        private fun loadDrawnBmp(resName: String): Bitmap? {
+            val res = this@SnowWallpaperService.resources
+            val id = res.getIdentifier(resName, "drawable", packageName)
+            return if (id != 0) try { BitmapFactory.decodeResource(res, id) } catch (e: Throwable) { null } else null
+        }
+        private val mowerBodyPhoto: Bitmap? by lazy { loadDrawnBmp("mower_body_drawn") }
+        private val mowerWheelRearPhoto: Bitmap? by lazy { loadDrawnBmp("mower_wheel_rear_drawn") }
+        private val mowerWheelFrontPhoto: Bitmap? by lazy { loadDrawnBmp("mower_wheel_front_drawn") }
+        private val mowerGrassSprayPhoto: Bitmap? by lazy { loadDrawnBmp("mower_grass_spray_drawn") }
+        // Spring drawn sprites
+        private val spRabbitBmp: Bitmap? by lazy { loadDrawnBmp("rabbit") }
+        private val spFrogBmp: Bitmap? by lazy { loadDrawnBmp("frog") }
+        private val spDuckMomBmp: Bitmap? by lazy { loadDrawnBmp("duck_mom") }
+        private val spDucklingBmp: Bitmap? by lazy { loadDrawnBmp("duckling") }
+        private val spGardenerManBmp: Bitmap? by lazy { loadDrawnBmp("gardener_man") }
+        private val spGardenerWomanBmp: Bitmap? by lazy { loadDrawnBmp("gardener_woman") }
+        private val spBirdBlueBmp: Bitmap? by lazy { loadDrawnBmp("bird_blue") }
+        private val spBirdRobinBmp: Bitmap? by lazy { loadDrawnBmp("bird_robin") }
+        // Summer drawn sprites
+        private val smManBmp: Bitmap? by lazy { loadDrawnBmp("summer_man") }
+        private val smWomanBmp: Bitmap? by lazy { loadDrawnBmp("summer_woman") }
+        private val smKidBmp: Bitmap? by lazy { loadDrawnBmp("summer_kid") }
+        private val smBallBmp: Bitmap? by lazy { loadDrawnBmp("beach_ball") }
+        private val smDolphinBmp: Bitmap? by lazy { loadDrawnBmp("dolphin") }
+        private val smCrabBmp: Bitmap? by lazy { loadDrawnBmp("crab") }
+        private val smGullUpBmp: Bitmap? by lazy { loadDrawnBmp("seagull_up") }
+        private val smGullDownBmp: Bitmap? by lazy { loadDrawnBmp("seagull_down") }
+        // Autumn drawn sprites
+        private val auFoxBmp: Bitmap? by lazy { loadDrawnBmp("fox") }
+        private val auSquirrelBmp: Bitmap? by lazy { loadDrawnBmp("squirrel") }
+        private val auHedgehogBmp: Bitmap? by lazy { loadDrawnBmp("hedgehog") }
+        private val auGooseBmp: Bitmap? by lazy { loadDrawnBmp("goose") }
+        private val auWalkerWomanBmp: Bitmap? by lazy { loadDrawnBmp("walker_woman") }
+        private val auWalkerManBmp: Bitmap? by lazy { loadDrawnBmp("walker_man") }
+        private val auZombieBmp: Bitmap? by lazy { loadDrawnBmp("zombie") }
+        private val auBatBmp: Bitmap? by lazy { loadDrawnBmp("bat") }
         private var plowing = false
         private var plowX = 0f
         private var plowDir = 1f
@@ -3355,6 +3391,10 @@ class SnowWallpaperService : WallpaperService() {
             val sp = getSharedPreferences("cozy", MODE_PRIVATE)
             val sPref = sp.getString("season", "hiver") ?: "hiver"
             season = if (sPref == "printemps" || sPref == "ete" || sPref == "automne") sPref else "hiver"
+            springEngine.setMowerSprites(mowerBodyPhoto, mowerWheelRearPhoto, mowerWheelFrontPhoto, mowerGrassSprayPhoto)
+            springEngine.setSpringSprites(spRabbitBmp, spFrogBmp, spDuckMomBmp, spDucklingBmp, spGardenerManBmp, spGardenerWomanBmp, spBirdBlueBmp, spBirdRobinBmp)
+            summerEngine.setSummerSprites(smManBmp, smWomanBmp, smKidBmp, smBallBmp, smDolphinBmp, smCrabBmp, smGullUpBmp, smGullDownBmp)
+            autumnEngine.setAutumnSprites(auFoxBmp, auSquirrelBmp, auHedgehogBmp, auGooseBmp, auWalkerWomanBmp, auWalkerManBmp, auZombieBmp, auBatBmp)
             springEngine.loadSettings(sp)
             summerEngine.loadSettings(sp)
             autumnEngine.loadSettings(sp)

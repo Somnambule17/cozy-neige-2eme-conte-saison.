@@ -1,4 +1,14 @@
 import type { CozySettings } from '../types/cozy';
+import {
+  drawRigBat,
+  drawRigFox,
+  drawRigGoose,
+  drawRigHedgehog,
+  drawRigSquirrel,
+  drawRigWalkerMan,
+  drawRigWalkerWoman,
+  drawRigZombie,
+} from './SpriteRig';
 
 interface RGB { r: number; g: number; b: number; }
 interface Star { x: number; y: number; r: number; phase: number; }
@@ -52,6 +62,33 @@ export class AutumnEngine {
   private d = 1;
   private t = 0;
   private bgImg: HTMLImageElement | null = null;
+  private auFoxImg: HTMLImageElement | null = null;
+  private auSquirrelImg: HTMLImageElement | null = null;
+  private auHedgehogImg: HTMLImageElement | null = null;
+  private auGooseImg: HTMLImageElement | null = null;
+  private auWalkerWomanImg: HTMLImageElement | null = null;
+  private auWalkerManImg: HTMLImageElement | null = null;
+  private auZombieImg: HTMLImageElement | null = null;
+  private auBatImg: HTMLImageElement | null = null;
+  private auSpritesStarted = false;
+
+  private ensureAutumnSprites() {
+    if (this.auSpritesStarted || typeof Image === 'undefined') return;
+    this.auSpritesStarted = true;
+    const loadImg = (src: string, cb: (img: HTMLImageElement) => void) => {
+      const img = new Image();
+      img.onload = () => cb(img);
+      img.src = src;
+    };
+    loadImg('/assets/autumn_drawn/fox.png', (img) => (this.auFoxImg = img));
+    loadImg('/assets/autumn_drawn/squirrel.png', (img) => (this.auSquirrelImg = img));
+    loadImg('/assets/autumn_drawn/hedgehog.png', (img) => (this.auHedgehogImg = img));
+    loadImg('/assets/autumn_drawn/goose.png', (img) => (this.auGooseImg = img));
+    loadImg('/assets/autumn_drawn/walker_woman.png', (img) => (this.auWalkerWomanImg = img));
+    loadImg('/assets/autumn_drawn/walker_man.png', (img) => (this.auWalkerManImg = img));
+    loadImg('/assets/autumn_drawn/zombie.png', (img) => (this.auZombieImg = img));
+    loadImg('/assets/autumn_drawn/bat.png', (img) => (this.auBatImg = img));
+  }
   private dimAlpha = 0.3;
   private batterySaver = false;
 
@@ -1590,899 +1627,206 @@ export class AutumnEngine {
   }
 
   private drawFox(c: CanvasRenderingContext2D) {
+    this.ensureAutumnSprites();
+    if (!this.auFoxImg || !this.auFoxImg.complete || this.auFoxImg.naturalWidth === 0) return;
     const f = this.fox;
-    const s = this.d * 1.18;
-    // Fox strictly walks/trots on the ground (never jumps!)
-    const fy = f.groundY;
-    const air = false;
+    const s = this.d * 1.15;
     const moving = f.pauseTimer <= 0;
     const ph = f.phase * 1.35;
-    const shS = 1;
+    const w = 78 * s;
+    const h = w * (this.auFoxImg.naturalHeight / this.auFoxImg.naturalWidth);
+    const bob = moving ? Math.abs(Math.sin(ph)) * 2.8 * s : Math.sin(this.t * 2.1) * 0.6 * s;
+    const tilt = moving ? Math.sin(ph) * 0.048 : 0;
+    const sqY = moving ? 1 + Math.sin(ph * 2) * 0.025 : 1 + Math.sin(this.t * 2.1) * 0.015;
 
-    // Dynamic ground shadow
-    c.fillStyle = `rgba(0,0,0,${(0.24 * shS).toFixed(3)})`;
+    c.fillStyle = 'rgba(0,0,0,0.22)';
     c.beginPath();
-    c.ellipse(f.x, f.groundY + 2 * s, 21 * s * shS, 4.2 * s * shS, 0, 0, Math.PI * 2);
+    c.ellipse(f.x, f.groundY + 2 * s, w * 0.34, 4.0 * s, 0, 0, Math.PI * 2);
     c.fill();
-
-    const bodyTilt = air ? clamp(f.hopVy / (420 * this.d), -0.45, 0.45) : (moving ? Math.sin(ph) * 0.05 : 0);
-    const bob = air ? 0 : (moving ? Math.abs(Math.sin(ph)) * 2.4 * s : Math.sin(this.t * 2.2) * 0.5 * s);
-    const spineFlex = air ? -0.15 : (moving ? Math.sin(ph + 0.5) * 0.08 : 0);
-
-    // Quadruped gait angles (front/back pairs diagonal)
-    const swing = (pOff: number, isFront: boolean) => {
-      if (air) return isFront ? [0.65, -0.55] : [-0.75, 0.45];
-      if (!moving) return isFront ? [0.06, -0.08] : [-0.14, 0.2];
-      const sp = Math.sin(ph + pOff);
-      const lift = Math.max(0, Math.cos(ph + pOff));
-      if (isFront) return [sp * 0.52, -0.12 - lift * 0.65];
-      return [sp * 0.56 - 0.18, 0.24 + lift * 0.55];
-    };
-
-    const [flA1, flA2] = swing(0, true);
-    const [brA1, brA2] = swing(0.2, false);
-    const [frA1, frA2] = swing(Math.PI, true);
-    const [blA1, blA2] = swing(Math.PI + 0.2, false);
 
     c.save();
-    c.translate(f.x, fy - 14.5 * s - bob);
-    c.scale(f.dir, 1);
-    c.rotate(bodyTilt);
-
-    // 1. Far-side legs (darker shaded)
-    this.drawLimb2(c, -10 * s, 1 * s, brA1, 8.2 * s, brA2, 8 * s, 4.4 * s, 2.8 * s, '#9F3C14', '#261714', '#1E1412', 2.2 * s);
-    this.drawLimb2(c, 9 * s, 1.5 * s, frA1, 7.6 * s, frA2, 7.6 * s, 3.8 * s, 2.6 * s, '#A84217', '#261714', '#1E1412', 2.1 * s);
-
-    // 2. Multi-segment bushy flowing tail
-    const tailBaseAng = -0.35 + (air ? 0.22 : Math.sin(this.t * 3.1 + ph * 0.4) * 0.18);
-    c.save();
-    c.translate(-13.5 * s, -1.5 * s);
-    c.rotate(tailBaseAng);
-    c.fillStyle = '#C84E1B';
-    c.beginPath(); c.ellipse(-6.5 * s, 0, 8 * s, 4.5 * s, 0, 0, Math.PI * 2); c.fill();
-    c.translate(-11 * s, 0);
-    c.rotate(Math.sin(this.t * 3.1 + ph * 0.4 - 0.8) * 0.26);
-    c.fillStyle = '#DC5F25';
-    c.beginPath(); c.ellipse(-5.5 * s, 0, 7.5 * s, 5 * s, 0, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#FFF6EC';
-    c.beginPath();
-    c.moveTo(-9 * s, -3.8 * s);
-    c.quadraticCurveTo(-18 * s, 0, -9 * s, 3.8 * s);
-    c.quadraticCurveTo(-6.5 * s, 0, -9 * s, -3.8 * s);
-    c.fill();
-    c.restore();
-
-    // 3. Curved spine torso + cream chest ruff
-    c.fillStyle = '#E06424';
-    c.beginPath();
-    c.moveTo(-14 * s, -1 * s);
-    c.quadraticCurveTo(-2 * s, (-9.2 - spineFlex * 8) * s, 12 * s, -4.5 * s);
-    c.quadraticCurveTo(16.5 * s, 0.5 * s, 11 * s, 5.2 * s);
-    c.quadraticCurveTo(-2 * s, (4.8 - spineFlex * 5) * s, -13.5 * s, 4 * s);
-    c.closePath();
-    c.fill();
-    // Subtle sunlit dorsal fur highlight
-    c.fillStyle = '#F28B3C';
-    c.beginPath();
-    c.ellipse(0, -4.2 * s, 10 * s, 2.2 * s, -0.05, 0, Math.PI * 2);
-    c.fill();
-    // Cream underbelly & chest ruff
-    c.fillStyle = '#FFF2E2';
-    c.beginPath();
-    c.ellipse(3.5 * s, 3.6 * s, 9 * s, 2.2 * s, -0.08, 0, Math.PI * 2);
-    c.fill();
-    c.beginPath();
-    c.ellipse(12 * s, 0.5 * s, 4.2 * s, 4.5 * s, 0.35, 0, Math.PI * 2);
-    c.fill();
-
-    // 4. Near-side legs (brighter orange thighs + dark stockings)
-    this.drawLimb2(c, -9.5 * s, 1.5 * s, blA1, 8.2 * s, blA2, 8 * s, 4.8 * s, 2.9 * s, '#D95D24', '#33201C', '#1A1210', 2.4 * s);
-    this.drawLimb2(c, 8.5 * s, 2 * s, flA1, 7.6 * s, flA2, 7.6 * s, 4.1 * s, 2.7 * s, '#E76F2E', '#33201C', '#1A1210', 2.3 * s);
-
-    // 5. Articulated neck + head + ears
-    const headPitch = air ? -0.22 : (f.pauseTimer > 0 ? Math.sin(this.t * 1.4) * 0.14 : Math.sin(ph) * 0.06);
-    c.save();
-    c.translate(11 * s, -3 * s);
-    c.rotate(headPitch);
-    // Neck
-    c.fillStyle = '#E06424';
-    c.beginPath();
-    c.moveTo(-4 * s, 2 * s);
-    c.lineTo(1 * s, -9 * s);
-    c.lineTo(6.5 * s, -7 * s);
-    c.lineTo(3.5 * s, 4 * s);
-    c.closePath();
-    c.fill();
-    c.translate(4 * s, -9 * s);
-    // Far ear
-    const earTwitch = Math.sin(this.t * 5.2) > 0.92 ? 0.22 : 0;
-    c.save();
-    c.translate(-1 * s, -4.5 * s);
-    c.rotate(-0.2 + earTwitch * 0.5);
-    c.fillStyle = '#B84518';
-    c.beginPath(); c.moveTo(-2.8 * s, 1 * s); c.lineTo(0, -8.5 * s); c.lineTo(3.2 * s, 1 * s); c.closePath(); c.fill();
-    c.restore();
-    // Cranium & cheeks
-    c.fillStyle = '#E76F2E';
-    c.beginPath(); c.ellipse(0, 0, 7.2 * s, 5.8 * s, 0.08, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#FFF4E6';
-    c.beginPath(); c.ellipse(1.5 * s, 2.8 * s, 5.2 * s, 2.8 * s, -0.05, 0, Math.PI * 2); c.fill();
-    // Tapered muzzle
-    c.fillStyle = '#E76F2E';
-    c.beginPath(); c.moveTo(4.5 * s, -2.5 * s); c.lineTo(14.5 * s, 0.5 * s); c.lineTo(5 * s, 2.4 * s); c.closePath(); c.fill();
-    c.fillStyle = '#FFF4E6';
-    c.beginPath(); c.moveTo(4.5 * s, 0.6 * s); c.lineTo(14 * s, 1.2 * s); c.lineTo(5 * s, 3.6 * s); c.closePath(); c.fill();
-    // Nose
-    c.fillStyle = '#181412';
-    c.beginPath(); c.ellipse(14.2 * s, 0.8 * s, 1.7 * s, 1.3 * s, 0, 0, Math.PI * 2); c.fill();
-    // Near ear with cream inner fur & dark tip
-    c.save();
-    c.translate(-2.2 * s, -4.5 * s);
-    c.rotate(-0.14 - earTwitch);
-    c.fillStyle = '#E76F2E';
-    c.beginPath(); c.moveTo(-3.2 * s, 1.2 * s); c.lineTo(-0.5 * s, -9.8 * s); c.lineTo(3.4 * s, 1.2 * s); c.closePath(); c.fill();
-    c.fillStyle = '#FFF1E0';
-    c.beginPath(); c.moveTo(-1.4 * s, 0.2 * s); c.lineTo(-0.2 * s, -6.2 * s); c.lineTo(1.6 * s, 0.2 * s); c.closePath(); c.fill();
-    c.fillStyle = '#2A1D19';
-    c.beginPath(); c.moveTo(-1.3 * s, -6.8 * s); c.lineTo(-0.5 * s, -9.8 * s); c.lineTo(0.8 * s, -6.8 * s); c.closePath(); c.fill();
-    c.restore();
-    // Expressive amber blinking eye
-    const foxBlink = Math.sin(this.t * 0.9 + 1.1) > 0.96;
-    if (foxBlink) {
-      c.strokeStyle = '#1E1B18'; c.lineWidth = 1.2 * s;
-      c.beginPath(); c.moveTo(2.4 * s, -1.6 * s); c.lineTo(5.2 * s, -1.4 * s); c.stroke();
-    } else {
-      c.fillStyle = '#F59E0B';
-      c.beginPath(); c.arc(3.8 * s, -1.5 * s, 1.55 * s, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#11100E';
-      c.beginPath(); c.arc(4 * s, -1.5 * s, 0.95 * s, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#FFFFFF';
-      c.beginPath(); c.arc(3.5 * s, -2 * s, 0.42 * s, 0, Math.PI * 2); c.fill();
-    }
-    c.restore();
+    c.translate(f.x, f.groundY - bob);
+    c.scale(f.dir, sqY);
+    c.rotate(tilt * 0.45);
+    drawRigFox(c, this.auFoxImg, -w * 0.5, -h * 0.94, w, h, ph, moving, this.t);
     c.restore();
   }
 
   private drawSquirrels(c: CanvasRenderingContext2D) {
+    this.ensureAutumnSprites();
+    if (!this.auSquirrelImg || !this.auSquirrelImg.complete || this.auSquirrelImg.naturalWidth === 0) return;
     for (const sq of this.squirrels) {
-      const s = sq.size * this.d * 1.12;
+      const s = sq.size * this.d * 1.15;
       const air = sq.hopY > 1 * this.d;
+      const w = 40 * s;
+      const h = w * (this.auSquirrelImg.naturalHeight / this.auSquirrelImg.naturalWidth);
       const shS = clamp(1 - sq.hopY / (140 * this.d), 0.35, 1);
+      const pitch = air ? clamp(sq.hopVy / (380 * this.d), -0.35, 0.32) : Math.sin(sq.phase * 1.1) * 0.03;
+      const breath = air ? 0 : Math.sin(this.t * 3.1 + sq.phase) * 0.028;
+
       c.fillStyle = `rgba(0,0,0,${(0.22 * shS).toFixed(3)})`;
-      c.beginPath(); c.ellipse(sq.x, sq.groundY + 2 * s, 12 * s * shS, 3.2 * s * shS, 0, 0, Math.PI * 2); c.fill();
+      c.beginPath();
+      c.ellipse(sq.x, sq.groundY + 2 * s, w * 0.32 * shS, 3.2 * s * shS, 0, 0, Math.PI * 2);
+      c.fill();
 
       c.save();
       c.translate(sq.x, sq.groundY - sq.hopY);
-      c.scale(sq.dir, 1);
-      const pitch = air ? clamp(sq.hopVy / (380 * this.d), -0.5, 0.42) : 0;
-      c.rotate(pitch);
-
-      // 3-segment S-curved fluffy tail swaying with motion
-      const sway1 = Math.sin(sq.phase * 0.9) * 0.14 + (air ? 0.25 : 0);
-      c.save();
-      c.translate(-5.5 * s, -6 * s);
-      c.rotate(-0.45 + sway1);
-      c.fillStyle = '#A04A0C';
-      c.beginPath(); c.ellipse(-3 * s, -4 * s, 4.6 * s, 6.2 * s, -0.15, 0, Math.PI * 2); c.fill();
-      c.translate(-4.5 * s, -8.5 * s);
-      c.rotate(0.28 + sway1 * 0.8);
-      c.fillStyle = '#B45309';
-      c.beginPath(); c.ellipse(-1.5 * s, -5 * s, 5.8 * s, 7.8 * s, 0.2, 0, Math.PI * 2); c.fill();
-      c.translate(-1 * s, -9.5 * s);
-      c.rotate(0.5 + sway1 * 0.9);
-      c.fillStyle = '#C9681A';
-      c.beginPath(); c.ellipse(2 * s, -3 * s, 6.2 * s, 5.2 * s, 0.35, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#E0883C';
-      c.beginPath(); c.ellipse(3.5 * s, -4 * s, 3.5 * s, 2.4 * s, 0.35, 0, Math.PI * 2); c.fill();
-      c.restore();
-
-      // Articulated hind leg (haunch + long foot)
-      const kick = air ? 0.55 : 0;
-      c.fillStyle = '#A84E12';
-      c.beginPath(); c.ellipse(-3.5 * s, -6.2 * s, 5.6 * s, 4.5 * s, -0.3 + kick, 0, Math.PI * 2); c.fill();
-      this.drawLimb2(c, -2 * s, -4 * s, 0.6 + kick * 0.8, 3.5 * s, -0.8, 4.2 * s, 2.8 * s, 1.8 * s, '#9A440E', '#7C350A', '#6E2E08', 1.6 * s);
-
-      // Curved torso + cream belly
-      c.fillStyle = '#C2611A';
-      c.beginPath(); c.ellipse(0.5 * s, -9 * s, 7.8 * s, 5.6 * s, -0.38, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#F5DFC6';
-      c.beginPath(); c.ellipse(3.2 * s, -7.8 * s, 4.2 * s, 3.6 * s, -0.35, 0, Math.PI * 2); c.fill();
-
-      // Tiny articulated forepaws (tucked near chest holding acorn or reaching on jump!)
-      const pawSwing = air ? 0.9 : Math.sin(sq.phase * 1.6) * 0.14;
-      this.drawLimb2(c, 5.2 * s, -10.5 * s, 0.55 - pawSwing * 0.5, 3.8 * s, -0.9, 3.2 * s, 2.1 * s, 1.5 * s, '#B45309', '#8C3F0E', '#6E2E08', 1.2 * s);
-      if (!air) {
-        // Tiny held acorn
-        c.fillStyle = '#B07032'; c.beginPath(); c.arc(8.6 * s, -11.2 * s, 2.1 * s, 0, Math.PI * 2); c.fill();
-        c.fillStyle = '#5C3A16'; c.beginPath(); c.arc(8.6 * s, -12.2 * s, 2.3 * s, Math.PI, 0); c.fill();
-      }
-
-      // Head with tufted ears, whiskers, blinking eye
-      const hBob = air ? -0.15 : Math.sin(sq.phase * 1.2) * 0.08;
-      c.save();
-      c.translate(5.5 * s, -15.5 * s);
-      c.rotate(hBob);
-      c.fillStyle = '#C2611A';
-      c.beginPath(); c.ellipse(0.8 * s, 0, 5.6 * s, 4.8 * s, -0.05, 0, Math.PI * 2); c.fill();
-      // Pointed ears with little tufts
-      for (const eo of [-2.4, 0.6]) {
-        c.fillStyle = eo < 0 ? '#9A440E' : '#C2611A';
-        c.beginPath(); c.moveTo((eo - 1.5) * s, -3.5 * s); c.lineTo(eo * s, -9.2 * s); c.lineTo((eo + 2) * s, -3.2 * s); c.closePath(); c.fill();
-        c.fillStyle = '#7C2D12';
-        c.beginPath(); c.moveTo((eo - 0.5) * s, -8.8 * s); c.lineTo(eo * s, -11.2 * s); c.lineTo((eo + 0.8) * s, -8.5 * s); c.closePath(); c.fill();
-      }
-      // Cream muzzle & whiskers
-      c.fillStyle = '#F5DFC6';
-      c.beginPath(); c.ellipse(4.8 * s, 1 * s, 2.6 * s, 2.1 * s, 0, 0, Math.PI * 2); c.fill();
-      c.strokeStyle = 'rgba(255,245,235,0.7)'; c.lineWidth = 0.7 * s;
-      c.beginPath(); c.moveTo(5.8 * s, 0.8 * s); c.lineTo(9.5 * s, 0.2 * s); c.moveTo(5.8 * s, 1.4 * s); c.lineTo(9.2 * s, 2.2 * s); c.stroke();
-      // Nose
-      c.fillStyle = '#2B1B14'; c.beginPath(); c.arc(7.1 * s, 0.4 * s, 1.05 * s, 0, Math.PI * 2); c.fill();
-      // Blinking eye
-      if (Math.sin(this.t * 1.1 + sq.phase * 0.2) > 0.96) {
-        c.strokeStyle = '#1E1B18'; c.lineWidth = 1.1 * s; c.beginPath(); c.moveTo(2 * s, -1.2 * s); c.lineTo(4 * s, -1.2 * s); c.stroke();
-      } else {
-        c.fillStyle = '#14100E'; c.beginPath(); c.arc(3.1 * s, -1.2 * s, 1.4 * s, 0, Math.PI * 2); c.fill();
-        c.fillStyle = '#FFFFFF'; c.beginPath(); c.arc(2.7 * s, -1.7 * s, 0.45 * s, 0, Math.PI * 2); c.fill();
-      }
-      c.restore();
+      c.scale(sq.dir * (air ? 1.04 : 1), air ? 0.96 : 1);
+      c.rotate(pitch * 0.7);
+      drawRigSquirrel(c, this.auSquirrelImg, -w * 0.5, -h * 0.94, w, h, sq.phase, air || Math.abs(sq.vx) > 2 * this.d, this.t);
       c.restore();
     }
   }
 
   private drawHedgehogs(c: CanvasRenderingContext2D) {
+    this.ensureAutumnSprites();
+    if (!this.auHedgehogImg || !this.auHedgehogImg.complete || this.auHedgehogImg.naturalWidth === 0) return;
     for (const hh of this.hedgehogs) {
-      const s = hh.size * this.d * 1.12;
+      const s = hh.size * this.d * 1.15;
       const hy = hh.groundY - hh.jumpY;
       const dragged = hh.state === 'drag';
       const walking = hh.state === 'walk' && hh.jumpY <= 1 * this.d;
+      const w = 42 * s;
+      const h = w * (this.auHedgehogImg.naturalHeight / this.auHedgehogImg.naturalWidth);
       const shS = clamp(1 - hh.jumpY / (200 * this.d), 0.35, 1);
+      const bob = walking ? Math.abs(Math.sin(hh.phase * 1.9)) * 1.6 * s : 0;
+      const tilt = dragged
+        ? clamp(hh.vx / (550 * this.d), -0.32, 0.32) + Math.sin(this.t * 14) * 0.08
+        : (walking ? Math.sin(hh.phase * 1.9) * 0.04 : 0);
 
-      c.fillStyle = `rgba(0,0,0,${(0.24 * shS).toFixed(3)})`;
-      c.beginPath(); c.ellipse(hh.x, hh.groundY + 3 * s, 14 * s * shS, 4 * s * shS, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = `rgba(0,0,0,${(0.23 * shS).toFixed(3)})`;
+      c.beginPath();
+      c.ellipse(hh.x, hh.groundY + 2.5 * s, w * 0.36 * shS, 3.6 * s * shS, 0, 0, Math.PI * 2);
+      c.fill();
 
       c.save();
-      c.translate(hh.x, hy);
+      c.translate(hh.x, hy - bob);
       c.scale(hh.dir, 1);
-      if (dragged) {
-        c.rotate(clamp(hh.vx / (550 * this.d), -0.35, 0.35) + Math.sin(this.t * 14) * 0.05);
-      } else if (walking) {
-        c.translate(0, -Math.abs(Math.sin(hh.phase * 1.8)) * 0.9 * s);
-      }
-
-      // 4 tiny articulated scurrying legs (or wriggling in the air!)
-      const legRate = dragged ? this.t * 22 : hh.phase * 2.1;
-      for (let li = 0; li < 4; li++) {
-        const lx = (-7 + li * 4.5) * s;
-        const swing = (walking || dragged) ? Math.sin(legRate + li * Math.PI * 0.5) * (dragged ? 0.55 : 0.4) : 0;
-        this.drawLimb2(c, lx, -3.5 * s, swing, 2.6 * s, dragged ? 0.4 : 0.1, 2.2 * s, 2.1 * s, 1.5 * s, '#9A7B68', '#6B4E3D', '#3E2723', 1.2 * s);
-      }
-
-      // Layered bristling quills (fan radially, bristle taller when lifted!)
-      const bristle = dragged ? 1.22 : 1.0;
-      const quillCount = 13;
-      for (let i = 0; i < quillCount; i++) {
-        const ang = Math.PI + 0.12 + (i / (quillCount - 1)) * (Math.PI - 0.55);
-        const bx = -2 * s + Math.cos(ang) * 9.5 * s;
-        const by = -6.5 * s + Math.sin(ang) * 7.8 * s;
-        const tx = -2 * s + Math.cos(ang) * (15.5 * bristle + (i % 2) * 2.2) * s;
-        const ty = -6.5 * s + Math.sin(ang) * (13.8 * bristle + (i % 2) * 2) * s;
-        const px = -Math.sin(ang) * 2.1 * s;
-        const py = Math.cos(ang) * 2.1 * s;
-        c.fillStyle = i % 2 === 0 ? '#3B251E' : '#5A3A2E';
-        c.beginPath(); c.moveTo(bx - px, by - py); c.lineTo(tx, ty); c.lineTo(bx + px, by + py); c.closePath(); c.fill();
-        // Warm cream-tan quill tips
-        c.fillStyle = '#D9C2AD';
-        c.beginPath(); c.arc(tx * 0.96 + bx * 0.04, ty * 0.96 + by * 0.04, 0.75 * s, 0, Math.PI * 2); c.fill();
-      }
-
-      // Rounded spiky mantle
-      c.fillStyle = '#4E342A';
-      c.beginPath(); c.ellipse(-2.5 * s, -7.2 * s, 11 * s, 8.2 * s, -0.04, 0, Math.PI * 2); c.fill();
-
-      // Soft warm cream belly & tapering snout
-      c.fillStyle = '#E6CBB5';
-      c.beginPath(); c.ellipse(4.8 * s, -5.6 * s, 7.6 * s, 4.9 * s, 0.12, 0, Math.PI * 2); c.fill();
-      c.beginPath(); c.moveTo(7 * s, -8.5 * s); c.quadraticCurveTo(15 * s, -6.5 * s, 14.5 * s, -4.8 * s); c.quadraticCurveTo(11 * s, -3 * s, 6 * s, -3.5 * s); c.closePath(); c.fill();
-
-      // Small rounded ear
-      c.fillStyle = '#C9A287'; c.beginPath(); c.arc(3.5 * s, -10.5 * s, 2.2 * s, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#9E745A'; c.beginPath(); c.arc(3.6 * s, -10.5 * s, 1.1 * s, 0, Math.PI * 2); c.fill();
-
-      // Delicate whiskers
-      c.strokeStyle = 'rgba(255,248,240,0.65)'; c.lineWidth = 0.65 * s;
-      c.beginPath(); c.moveTo(12 * s, -5.2 * s); c.lineTo(16.2 * s, -6.2 * s); c.moveTo(12 * s, -4.6 * s); c.lineTo(15.8 * s, -3.4 * s); c.stroke();
-
-      // Wet dark twitching nose + blinking eye
-      const sniff = Math.sin(this.t * 8 + hh.phase) * 0.3 * s;
-      c.fillStyle = '#1C1412'; c.beginPath(); c.arc(14.5 * s, -5.2 * s + sniff, 1.55 * s, 0, Math.PI * 2); c.fill();
-      if (Math.sin(this.t * 0.8 + hh.phase * 0.3) > 0.96) {
-        c.strokeStyle = '#1C1412'; c.lineWidth = 1.1 * s; c.beginPath(); c.moveTo(7.4 * s, -7.8 * s); c.lineTo(9.8 * s, -7.8 * s); c.stroke();
-      } else {
-        c.fillStyle = '#14100E'; c.beginPath(); c.arc(8.6 * s, -7.8 * s, 1.35 * s, 0, Math.PI * 2); c.fill();
-        c.fillStyle = '#FFFFFF'; c.beginPath(); c.arc(8.2 * s, -8.3 * s, 0.45 * s, 0, Math.PI * 2); c.fill();
-      }
+      c.rotate(dragged ? tilt : tilt * 0.45);
+      drawRigHedgehog(c, this.auHedgehogImg, -w * 0.5, -h * 0.93, w, h, hh.phase * 2.2, walking, this.t, hh.phase);
       c.restore();
     }
   }
 
   private drawWalkers(c: CanvasRenderingContext2D) {
-    for (const wk of this.walkers) {
-      const s = wk.size * this.d * 1.08;
+    this.ensureAutumnSprites();
+    const ready = (img: HTMLImageElement | null) => img && img.complete && img.naturalWidth > 0;
+    for (let idx = 0; idx < this.walkers.length; idx++) {
+      const wk = this.walkers[idx];
+      const useMan = (idx % 2) === 1;
+      const img = useMan ? this.auWalkerManImg : this.auWalkerWomanImg;
+      if (!ready(img)) continue;
+      const s = wk.size * this.d * 1.12;
       const wy = wk.groundY - wk.jumpY;
       const paused = (wk.pauseTimer ?? 0) > 0;
       const walking = !paused && Math.abs(wk.targetX - wk.x) > 10 * this.d && wk.jumpY <= 1 * this.d;
       const ph = wk.phase * 1.3;
-      const bob = walking ? Math.abs(Math.sin(ph)) * 2.1 * s : Math.sin(this.t * 1.9 + wk.size * 6) * 0.45 * s;
-      const lean = walking ? 0.08 : (wk.mode === 0 ? 0.14 : 0.02);
-      const lookTilt = wk.lookTilt ?? 0;
+      const wkScared = (wk.scaredTimer ?? 0) > 0;
+      const bob = walking ? Math.abs(Math.sin(ph)) * 3.0 * s : Math.sin(this.t * 1.9 + idx) * 0.8 * s;
+      const swayRot = wkScared
+        ? Math.sin(this.t * 18 + wk.phase) * 0.08
+        : (walking ? Math.sin(ph) * 0.055 : Math.sin(this.t * 1.6 + idx) * 0.02);
+      const h = (useMan ? 78 : 75) * s;
+      const w = h * (img!.naturalWidth / img!.naturalHeight);
       const shS = clamp(1 - wk.jumpY / (160 * this.d), 0.35, 1);
 
       c.fillStyle = `rgba(0,0,0,${(0.22 * shS).toFixed(3)})`;
-      c.beginPath(); c.ellipse(wk.x, wk.groundY + 2 * s, 12.5 * s * shS, 3.4 * s * shS, 0, 0, Math.PI * 2); c.fill();
+      c.beginPath();
+      c.ellipse(wk.x, wk.groundY + 2 * s, 15 * s * shS, 3.6 * s * shS, 0, 0, Math.PI * 2);
+      c.fill();
 
       c.save();
-      c.translate(wk.x, wy);
+      c.translate(wk.x, wy - bob);
       c.scale(wk.dir, 1);
-
-      // Leg stride kinematics (thigh + shin + knee bend + boot)
-      const legA = walking ? Math.sin(ph) * 0.52 : 0.06;
-      const legBend1 = walking ? Math.max(0, -Math.cos(ph)) * 0.58 : 0.08;
-      const legBend2 = walking ? Math.max(0, Math.cos(ph)) * 0.58 : 0.08;
-      // Back leg
-      this.drawLimb2(c, -2 * s, -15 * s - bob, -legA, 8.2 * s, -legBend2, 8 * s, 5.2 * s, 4.2 * s, '#2D201A', '#241914', '#4A2B1D', 3.4 * s);
-      // Front leg
-      this.drawLimb2(c, 2 * s, -15 * s - bob, legA, 8.2 * s, -legBend1, 8 * s, 5.6 * s, 4.5 * s, '#3F2E26', '#33241D', '#5D3724', 3.6 * s);
-
-      // Torso group with forward lean
-      c.save();
-      c.translate(0, -15 * s - bob);
-      c.rotate(lean);
-
-      // Back arm
-      const backArmA = wk.mode === 0 ? 0.5 + Math.sin(this.t * 4 + wk.phase) * 0.25 : (walking ? legA * 0.72 : -0.1);
-      this.drawLimb2(c, -2 * s, -13 * s, backArmA, 7.2 * s, 0.45, 6.2 * s, 4.2 * s, 3.6 * s, '#573620', wk.coat, '#6D4C41', 2.4 * s);
-
-      // Soft draped multi-curve knit scarf hanging naturally down the back
-      const windNorm = clamp(this.wind / (95 * this.d), -1, 1);
-      const breathWave = Math.sin(this.t * 4.4 + wk.phase);
-      const strideSway = walking ? Math.sin(ph) * 2.1 * s : 0;
-      const tipBillow = (-windNorm * 6.8 * s) + breathWave * 1.9 * s + strideSway - (walking ? 3.2 * s : 0.8 * s);
-      const tipLift = Math.min(4.2 * s, Math.abs(windNorm) * 3.8 * s + Math.max(0, breathWave) * 0.9 * s);
-      const tipX = clamp(-6.8 * s + tipBillow, -18 * s, -0.5 * s);
-      const tipY = -1.2 * s - tipLift;
-
-      // Secondary shorter inner scarf tail
-      c.save();
-      c.fillStyle = wk.scarf;
-      c.globalAlpha = 0.82;
-      c.beginPath();
-      c.moveTo(-5.8 * s, -14.2 * s);
-      c.quadraticCurveTo(-8.2 * s + tipBillow * 0.35, -9.2 * s, tipX * 0.62 - 2.6 * s, tipY - 3.6 * s);
-      c.lineTo(tipX * 0.62 + 0.6 * s, tipY - 3.1 * s);
-      c.quadraticCurveTo(-4.4 * s + tipBillow * 0.28, -9.4 * s, -2.8 * s, -14.2 * s);
-      c.closePath();
-      c.fill();
-      c.restore();
-
-      // Main draped cloth tail tapering downward smoothly
-      c.fillStyle = wk.scarf;
-      c.beginPath();
-      c.moveTo(-6.2 * s, -14.4 * s);
-      c.bezierCurveTo(
-        -9.4 * s + tipBillow * 0.32, -10.8 * s,
-        tipX - 2.2 * s, -6.0 * s - tipLift * 0.4,
-        tipX - 2.1 * s, tipY
-      );
-      c.lineTo(tipX + 2.6 * s, tipY - 0.8 * s);
-      c.bezierCurveTo(
-        tipX + 2.2 * s, -6.2 * s - tipLift * 0.4,
-        -4.0 * s + tipBillow * 0.22, -10.4 * s,
-        -2.2 * s, -14.0 * s
-      );
-      c.closePath();
-      c.fill();
-
-      // Subtle knit fold shadow + stripe accent
-      c.strokeStyle = 'rgba(0,0,0,0.22)';
-      c.lineWidth = 1.05 * s;
-      c.lineCap = 'round';
-      c.beginPath();
-      c.moveTo(-4.6 * s, -13.5 * s);
-      c.quadraticCurveTo(-6.2 * s + tipBillow * 0.28, -8.8 * s, tipX + 0.2 * s, tipY - 0.5 * s);
-      c.stroke();
-
-      // Soft knit fringe tassels dangling downward from tip
-      c.strokeStyle = wk.scarf;
-      c.lineWidth = 1.15 * s;
-      for (let fi = -1; fi <= 1; fi++) {
-        const fx = tipX + 0.25 * s + fi * 1.6 * s;
-        const fy = tipY - fi * 0.25 * s;
-        c.beginPath();
-        c.moveTo(fx, fy);
-        c.lineTo(fx + tipBillow * 0.08 + fi * 0.2 * s, fy + 2.9 * s);
-        c.stroke();
-      }
-
-      // Tailored coat with flaring hem, back-panel shading, waist belt & buttons
-      c.fillStyle = wk.coat;
-      c.beginPath();
-      c.moveTo(-7.2 * s, -15 * s);
-      c.lineTo(7.2 * s, -15 * s);
-      c.lineTo(9.4 * s, 2.5 * s);
-      c.quadraticCurveTo(0, 4.6 * s, -9.4 * s, 2.5 * s);
-      c.closePath();
-      c.fill();
-      c.fillStyle = 'rgba(0,0,0,0.14)';
-      c.beginPath();
-      c.moveTo(-7.2 * s, -15 * s); c.lineTo(-1.4 * s, -15 * s);
-      c.lineTo(-1.8 * s, 3.8 * s); c.lineTo(-9.4 * s, 2.5 * s); c.closePath(); c.fill();
-      // Waist belt & tiny brass buckle
-      c.fillStyle = '#3E2723';
-      c.fillRect(-7.7 * s, -5.8 * s, 15.6 * s, 2.1 * s);
-      c.fillStyle = '#EAB308';
-      c.fillRect(1.8 * s, -6.1 * s, 2.6 * s, 2.6 * s);
-      // Subtle coat lapel & brass buttons
-      c.strokeStyle = 'rgba(0,0,0,0.22)'; c.lineWidth = 1.15 * s;
-      c.beginPath(); c.moveTo(3 * s, -13 * s); c.lineTo(3.5 * s, 2.5 * s); c.stroke();
-      c.fillStyle = '#EAB308';
-      c.beginPath(); c.arc(4.8 * s, -9.5 * s, 0.9 * s, 0, Math.PI * 2); c.arc(5.1 * s, -2.2 * s, 0.9 * s, 0, Math.PI * 2); c.fill();
-
-      // Cozy knit scarf collar
-      c.fillStyle = wk.scarf;
-      c.beginPath(); c.roundRect(-7.5 * s, -17.4 * s, 15 * s, 5 * s, 2.5 * s); c.fill();
-
-      // Neck with chin shadow
-      c.fillStyle = '#EBC2A0'; c.fillRect(-2.2 * s, -21 * s, 4.4 * s, 4.6 * s);
-      c.fillStyle = 'rgba(120,53,15,0.2)'; c.fillRect(-2.2 * s, -21 * s, 4.4 * s, 1.5 * s);
-
-      // Sculpted profile head tilted subtly when looking around
-      c.save();
-      c.translate(0.4 * s, -25.4 * s);
-      c.rotate(lookTilt);
-
-      // Back hair volume peeking behind ear
-      c.fillStyle = '#4A2C1D';
-      c.beginPath(); c.ellipse(-3.6 * s, 0.5 * s, 4.8 * s, 5.8 * s, 0.14, 0, Math.PI * 2); c.fill();
-
-      // Face contour with sculpted nose tip & jaw
-      c.fillStyle = '#F8D5B8';
-      c.beginPath();
-      c.arc(0, -0.4 * s, 7.2 * s, Math.PI * 0.8, Math.PI * 2.02);
-      c.lineTo(7.3 * s, 0.3 * s);
-      c.lineTo(8.4 * s, 1.5 * s); // nose tip
-      c.lineTo(7.1 * s, 2.2 * s);
-      c.quadraticCurveTo(6.4 * s, 5.5 * s, 2.0 * s, 6.4 * s);
-      c.quadraticCurveTo(-4.0 * s, 6.2 * s, -6.2 * s, 1.4 * s);
-      c.closePath();
-      c.fill();
-
-      // Ear + rosy cheek
-      c.beginPath(); c.ellipse(-5.5 * s, 0.7 * s, 1.4 * s, 2.0 * s, -0.1, 0, Math.PI * 2); c.fill();
-      const wkScared = (wk.scaredTimer ?? 0) > 0;
-      c.fillStyle = 'rgba(225,112,85,0.36)'; c.beginPath(); c.ellipse(4.5 * s, 2.1 * s, 1.8 * s, 1.2 * s, 0, 0, Math.PI * 2); c.fill();
-
-      // Expressive eyebrow + eye + mouth
-      c.strokeStyle = '#3B2314'; c.lineWidth = 0.9 * s; c.lineCap = 'round';
-      if (wkScared) {
-        c.beginPath(); c.moveTo(2.0 * s, -4.0 * s); c.lineTo(5.6 * s, -4.8 * s); c.stroke();
-        c.fillStyle = '#FFFFFF'; c.beginPath(); c.arc(4.2 * s, -0.7 * s, 2.1 * s, 0, Math.PI * 2); c.fill();
-        c.fillStyle = '#1E1B18'; c.beginPath(); c.arc(4.6 * s, -0.7 * s, 0.85 * s, 0, Math.PI * 2); c.fill();
-        c.fillStyle = '#7F1D1D'; c.beginPath(); c.ellipse(4.8 * s, 3.6 * s, 1.4 * s, 1.8 * s, 0, 0, Math.PI * 2); c.fill();
+      c.rotate(swayRot * 0.45 + (wk.lookTilt ?? 0) * 0.18);
+      if (useMan) {
+        drawRigWalkerMan(c, img, -w * 0.5, -h * 0.96, w, h, ph, walking, this.t, idx);
       } else {
-        c.beginPath(); c.moveTo(2.4 * s, -2.8 * s); c.quadraticCurveTo(4.2 * s, -3.4 * s, 5.7 * s, -2.8 * s); c.stroke();
-        if (Math.sin(this.t * 0.85 + wk.phase) > 0.96) {
-          c.strokeStyle = '#1E1B18'; c.lineWidth = 1.05 * s; c.beginPath(); c.moveTo(2.9 * s, -0.7 * s); c.lineTo(5.4 * s, -0.7 * s); c.stroke();
-        } else {
-          c.fillStyle = '#1E1B18'; c.beginPath(); c.arc(4.2 * s, -0.7 * s, 1.15 * s, 0, Math.PI * 2); c.fill();
-          c.fillStyle = '#FFFFFF'; c.beginPath(); c.arc(3.8 * s, -1.1 * s, 0.35 * s, 0, Math.PI * 2); c.fill();
-        }
-        c.strokeStyle = 'rgba(130, 58, 42, 0.5)'; c.lineWidth = 0.85 * s;
-        c.beginPath(); c.moveTo(4.0 * s, 3.9 * s); c.quadraticCurveTo(5.4 * s, 4.4 * s, 6.4 * s, 3.7 * s); c.stroke();
+        drawRigWalkerWoman(c, img, -w * 0.5, -h * 0.96, w, h, ph, walking, this.t, idx);
       }
-      // Ribbed knit beanie with folded rim & pom-pom
-      c.fillStyle = wk.scarf;
-      c.beginPath(); c.arc(-0.1 * s, -2.2 * s, 7.8 * s, Math.PI, 0); c.fill();
-      c.fillStyle = 'rgba(255,255,255,0.22)';
-      c.beginPath(); c.roundRect(-8.0 * s, -3.9 * s, 16.0 * s, 3.0 * s, 1.5 * s); c.fill();
-      c.fillStyle = wk.scarf;
-      c.beginPath(); c.arc(-0.6 * s, -11.0 * s, 2.5 * s, 0, Math.PI * 2); c.fill();
-      c.restore(); // end head
-
-      // Mode-specific articulated front arm + prop (flail in panic if scared!)
-      if (wkScared) {
-        const flail = Math.sin(this.t * 22 + wk.phase) * 0.35;
-        this.drawLimb2(c, 2 * s, -12 * s, 2.35 + flail, 7.2 * s, 0.35, 6.2 * s, 4.3 * s, 3.6 * s, wk.coat, wk.coat, '#F8D5B8', 2.4 * s);
-      } else if (wk.mode === 0) {
-        // Raking leaves back & forth
-        const rakeSw = Math.sin(this.t * 3.8 + wk.phase) * 0.28;
-        this.drawLimb2(c, 3 * s, -12 * s, 0.45 + rakeSw, 7 * s, 0.5, 6.5 * s, 4.3 * s, 3.6 * s, wk.coat, wk.coat, '#6D4C41', 2.4 * s);
-        c.strokeStyle = '#7C5338'; c.lineWidth = 2.1 * s;
-        c.beginPath(); c.moveTo(6 * s, -11 * s); c.lineTo(22 * s + rakeSw * 12 * s, 14 * s); c.stroke();
-        c.strokeStyle = '#523421'; c.lineWidth = 1.6 * s;
-        const rx = 22 * s + rakeSw * 12 * s;
-        for (let ti = -2; ti <= 2; ti++) {
-          c.beginPath(); c.moveTo(rx - 2 * s, 12 * s); c.lineTo(rx + ti * 2.1 * s, 16 * s); c.stroke();
-        }
-      } else if (wk.mode === 1) {
-        // Carrying woven basket with mushrooms
-        this.drawLimb2(c, 2 * s, -12 * s, 0.35, 6.8 * s, 0.95, 6 * s, 4.3 * s, 3.6 * s, wk.coat, wk.coat, '#F8D5B8', 2.2 * s);
-        const bx = 12 * s, by = -1 * s + Math.sin(ph) * 1.4 * s;
-        c.strokeStyle = '#7C5338'; c.lineWidth = 1.6 * s;
-        c.beginPath(); c.arc(bx, by - 4 * s, 5.5 * s, Math.PI, 0); c.stroke();
-        c.fillStyle = '#B07B4A'; c.beginPath(); c.moveTo(bx - 6.5 * s, by - 3 * s); c.lineTo(bx + 6.5 * s, by - 3 * s); c.lineTo(bx + 5 * s, by + 4 * s); c.lineTo(bx - 5 * s, by + 4 * s); c.closePath(); c.fill();
-        c.fillStyle = '#D62828'; c.beginPath(); c.arc(bx - 2 * s, by - 4 * s, 2.8 * s, Math.PI, 0); c.fill();
-        c.fillStyle = '#F59E0B'; c.beginPath(); c.arc(bx + 2.5 * s, by - 4 * s, 2.4 * s, Math.PI, 0); c.fill();
-      } else if (wk.mode === 2) {
-        // Holding swinging brass lantern with warm layered glow
-        const swingL = Math.sin(this.t * 3 + wk.phase) * 0.22;
-        this.drawLimb2(c, 2 * s, -12 * s, 0.72, 7.2 * s, 0.65, 6.5 * s, 4.3 * s, 3.6 * s, wk.coat, wk.coat, '#6D4C41', 2.3 * s);
-        c.save();
-        c.translate(15 * s, -8.5 * s);
-        c.rotate(swingL);
-        c.fillStyle = 'rgba(255,209,102,0.16)'; c.beginPath(); c.arc(0, 7 * s, 18 * s, 0, Math.PI * 2); c.fill();
-        c.fillStyle = 'rgba(255,214,120,0.34)'; c.beginPath(); c.arc(0, 7 * s, 10 * s, 0, Math.PI * 2); c.fill();
-        c.strokeStyle = '#3E2723'; c.lineWidth = 1.4 * s; c.beginPath(); c.moveTo(0, 0); c.lineTo(0, 3 * s); c.stroke();
-        c.fillStyle = '#3E2723'; c.fillRect(-3.8 * s, 2.5 * s, 7.6 * s, 1.8 * s); c.fillRect(-3.8 * s, 10.5 * s, 7.6 * s, 1.8 * s);
-        c.fillStyle = '#FEF08A'; c.fillRect(-2.8 * s, 4 * s, 5.6 * s, 6.8 * s);
-        c.restore();
-      } else if (wk.mode === 3) {
-        // Raised umbrella tilting into wind
-        const umbTilt = clamp(this.wind / (160 * this.d), -0.25, 0.25);
-        this.drawLimb2(c, 2 * s, -12 * s, 0.6, 7 * s, 1.15, 6.8 * s, 4.3 * s, 3.6 * s, wk.coat, wk.coat, '#6D4C41', 2.2 * s);
-        c.save();
-        c.translate(11 * s, -14 * s);
-        c.rotate(umbTilt);
-        c.strokeStyle = '#3E2723'; c.lineWidth = 2 * s;
-        c.beginPath(); c.moveTo(0, 5 * s); c.lineTo(0, -28 * s); c.stroke();
-        c.fillStyle = '#C62828';
-        c.beginPath(); c.arc(0, -18 * s, 21 * s, Math.PI, 0); c.fill();
-        c.fillStyle = '#991B1B';
-        c.beginPath(); c.ellipse(-10 * s, -18 * s, 6.5 * s, 2 * s, 0, 0, Math.PI * 2); c.ellipse(10 * s, -18 * s, 6.5 * s, 2 * s, 0, 0, Math.PI * 2); c.fill();
-        c.strokeStyle = '#3E2723'; c.lineWidth = 1.6 * s; c.beginPath(); c.moveTo(0, -39 * s); c.lineTo(0, -42.5 * s); c.stroke();
-        c.restore();
-      } else {
-        const frontArmA = walking ? -legA * 0.72 : 0.12;
-        this.drawLimb2(c, 2 * s, -12 * s, frontArmA, 7.2 * s, 0.38, 6.2 * s, 4.3 * s, 3.6 * s, wk.coat, wk.coat, '#6D4C41', 2.4 * s);
-      }
-
-      c.restore();
       c.restore();
     }
   }
 
   private drawZombies(c: CanvasRenderingContext2D) {
+    this.ensureAutumnSprites();
+    if (!this.auZombieImg || !this.auZombieImg.complete || this.auZombieImg.naturalWidth === 0) return;
     for (const zb of this.zombies) {
-      const s = zb.size * this.d * 1.1;
+      const s = zb.size * this.d * 1.12;
       const zy = zb.groundY - zb.jumpY;
       const ph = zb.phase * 1.15;
       const limp = Math.sin(ph);
-      const bob = Math.abs(Math.sin(ph)) * 2.1 * s + (limp > 0 ? 1.1 * s : 0);
-      const hunch = (zb.chasing ? 0.34 : 0.22) + Math.sin(ph * 0.8) * 0.05;
+      const bob = Math.abs(Math.sin(ph)) * 2.8 * s + (limp > 0 ? 1.2 * s : 0);
+      const hunch = (zb.chasing ? 0.14 : 0.07) + Math.sin(ph * 0.85) * 0.055;
+      const h = 76 * s;
+      const w = h * (this.auZombieImg.naturalWidth / this.auZombieImg.naturalHeight);
       const shS = clamp(1 - zb.jumpY / (150 * this.d), 0.35, 1);
 
-      const skin = zb.variant === 1 ? '#7B946B' : zb.variant === 2 ? '#6E8566' : '#849B74';
-      const skinDark = '#4A5D41';
-      const coatCol = zb.variant === 0 ? '#313834' : zb.variant === 1 ? '#4B2832' : '#404837';
-      const coatTrim = zb.variant === 0 ? '#1F2421' : zb.variant === 1 ? '#31171F' : '#2B3025';
-      const pantCol = zb.variant === 0 ? '#272A30' : zb.variant === 1 ? '#2A2622' : '#30342A';
+      c.fillStyle = `rgba(0,0,0,${(0.26 * shS).toFixed(3)})`;
+      c.beginPath();
+      c.ellipse(zb.x, zb.groundY + 2.5 * s, 15 * s * shS, 3.8 * s * shS, 0, 0, Math.PI * 2);
+      c.fill();
 
-      // Ground shadow
-      c.fillStyle = `rgba(0,0,0,${(0.28 * shS).toFixed(3)})`;
-      c.beginPath(); c.ellipse(zb.x, zb.groundY + 2.5 * s, 13.5 * s * shS, 3.8 * s * shS, 0, 0, Math.PI * 2); c.fill();
-
-      // Subtle eerie green miasma wisps (layered circles, zero RadialGradient allocation)
+      // Subtle eerie green miasma wisps
       const wispPhase = this.t * 1.6 + zb.phase;
       c.fillStyle = 'rgba(132, 204, 22, 0.08)';
-      c.beginPath(); c.arc(zb.x - zb.dir * 8 * s, zy - 12 * s + Math.sin(wispPhase) * 3 * s, 9 * s, 0, Math.PI * 2); c.fill();
-      c.beginPath(); c.arc(zb.x + zb.dir * 6 * s, zy - 26 * s + Math.cos(wispPhase * 1.3) * 3 * s, 8 * s, 0, Math.PI * 2); c.fill();
+      c.beginPath();
+      c.arc(zb.x - zb.dir * 8 * s, zy - 14 * s + Math.sin(wispPhase) * 3 * s, 10 * s, 0, Math.PI * 2);
+      c.fill();
+      c.beginPath();
+      c.arc(zb.x + zb.dir * 6 * s, zy - 36 * s + Math.cos(wispPhase * 1.3) * 3 * s, 9 * s, 0, Math.PI * 2);
+      c.fill();
 
       c.save();
-      c.translate(zb.x, zy);
+      c.translate(zb.x, zy - bob);
       c.scale(zb.dir, 1);
-
-      // Asymmetrical shambling 2-segment legs (one limp, one dragging slightly)
-      const backLegA = -limp * 0.36 - 0.14;
-      const frontLegA = limp * 0.44 + 0.06;
-      const backKnee = Math.max(0.12, Math.cos(ph) * 0.48);
-      const frontKnee = Math.max(0.08, -Math.cos(ph) * 0.56);
-
-      // Back leg with torn cuff + exposed mossy shin
-      this.drawLimb2(c, -2.5 * s, -15 * s - bob, backLegA, 8.2 * s, -backKnee, 8.2 * s, 5.2 * s, 4.1 * s, '#1E2124', pantCol, '#261C18', 3.5 * s);
-      // Front leg
-      this.drawLimb2(c, 2.5 * s, -15 * s - bob, frontLegA, 8.4 * s, -frontKnee, 8.0 * s, 5.4 * s, 4.3 * s, pantCol, skinDark, '#33251E', 3.6 * s);
-
-      // Exposed pale-green knee/shin patch on front leg
-      c.fillStyle = skin;
-      c.beginPath(); c.ellipse(2.5 * s + Math.sin(frontLegA) * 8 * s, -7.8 * s - bob, 2.1 * s, 1.4 * s, frontLegA * 0.5, 0, Math.PI * 2); c.fill();
-
-      // Hunched tattered torso group
-      c.save();
-      c.translate(0, -15 * s - bob);
-      c.rotate(hunch);
-
-      // Outstretched crooked BACK arm reaching forward (+X) with clawed fingers
-      const reachWave = Math.sin(this.t * 4.2 + zb.phase) * 0.16;
-      const backArmA = 1.24 + reachWave;
-      this.drawLimb2(c, -2.0 * s, -13 * s, backArmA, 7.6 * s, 0.32, 7.2 * s, 4.1 * s, 3.2 * s, coatTrim, coatTrim, skinDark, 2.3 * s);
-      // Back clawed hand fingers
-      c.save();
-      c.translate(-2.0 * s + Math.sin(backArmA) * 7.6 * s + Math.sin(backArmA + 0.32) * 7.2 * s, -13 * s + Math.cos(backArmA) * 7.6 * s + Math.cos(backArmA + 0.32) * 7.2 * s);
-      c.strokeStyle = skinDark; c.lineWidth = 1.0 * s; c.lineCap = 'round';
-      for (let fi = -1; fi <= 1; fi++) {
-        c.beginPath(); c.moveTo(0, fi * 0.9 * s); c.lineTo(3.4 * s, fi * 1.4 * s + 1.0 * s); c.stroke();
-      }
+      c.rotate(hunch * 0.55);
+      drawRigZombie(c, this.auZombieImg, -w * 0.5, -h * 0.96, w, h, ph, this.t, zb.phase);
       c.restore();
-
-      // Tattered dangling rag/tie hanging downward naturally
-      const ragSway = Math.sin(this.t * 3.8 + zb.phase) * 1.8 * s - clamp(this.wind / (110 * this.d), -0.6, 0.6) * 4.0 * s;
-      c.fillStyle = zb.variant === 1 ? '#7F1D1D' : '#57534E';
-      c.beginPath();
-      c.moveTo(-4.8 * s, -14.4 * s);
-      c.quadraticCurveTo(-6.2 * s + ragSway * 0.4, -7.8 * s, -5.2 * s + ragSway, -0.5 * s);
-      c.lineTo(-2.6 * s + ragSway, -1.6 * s);
-      c.quadraticCurveTo(-3.4 * s + ragSway * 0.3, -8.5 * s, -2.0 * s, -14.4 * s);
-      c.closePath();
-      c.fill();
-
-      // Shredded tattered coat / jacket body with jagged torn bottom hem
-      c.fillStyle = coatCol;
-      c.beginPath();
-      c.moveTo(-7.8 * s, -15.5 * s);
-      c.lineTo(7.4 * s, -15.5 * s);
-      c.lineTo(9.4 * s, 2.2 * s);
-      c.lineTo(6.2 * s, 4.6 * s);
-      c.lineTo(3.6 * s, 1.4 * s);
-      c.lineTo(0.8 * s, 5.2 * s);
-      c.lineTo(-2.6 * s, 1.8 * s);
-      c.lineTo(-5.8 * s, 4.9 * s);
-      c.lineTo(-9.2 * s, 2.0 * s);
-      c.closePath();
-      c.fill();
-
-      // Coat shadow lapel & darker torn chest hollow revealing subtle bone-grey ribs
-      c.fillStyle = '#1E1A18';
-      c.beginPath(); c.ellipse(2.6 * s, -8.5 * s, 3.6 * s, 5.2 * s, 0.1, 0, Math.PI * 2); c.fill();
-      c.strokeStyle = '#D6D3C4'; c.lineWidth = 1.05 * s; c.lineCap = 'round';
-      for (let ri = 0; ri < 3; ri++) {
-        const ry = -10.8 * s + ri * 2.4 * s;
-        c.beginPath(); c.moveTo(0.4 * s, ry); c.quadraticCurveTo(2.8 * s, ry + 0.6 * s, 5.0 * s, ry - 0.2 * s); c.stroke();
-      }
-      // Contrasting stitched fabric patch on shoulder/side
-      c.fillStyle = zb.variant === 0 ? '#57534E' : zb.variant === 1 ? '#3F3F46' : '#52525B';
-      c.fillRect(-6.8 * s, -6.2 * s, 4.6 * s, 4.2 * s);
-      c.strokeStyle = 'rgba(214,211,196,0.55)'; c.lineWidth = 0.7 * s;
-      c.beginPath();
-      c.moveTo(-7.2 * s, -4.1 * s); c.lineTo(-5.8 * s, -4.1 * s);
-      c.moveTo(-2.9 * s, -4.1 * s); c.lineTo(-1.6 * s, -4.1 * s);
-      c.stroke();
-
-      // Frayed collar
-      c.fillStyle = coatTrim;
-      c.beginPath(); c.moveTo(-7.2 * s, -15.5 * s); c.lineTo(-2.5 * s, -12.8 * s); c.lineTo(0.5 * s, -15.2 * s); c.lineTo(5.6 * s, -12.6 * s); c.lineTo(7.4 * s, -15.5 * s); c.closePath(); c.fill();
-
-      // Hunched neck + sinew line
-      c.fillStyle = skinDark;
-      c.fillRect(-2.6 * s, -21.2 * s, 5.2 * s, 5.8 * s);
-      c.strokeStyle = 'rgba(0,0,0,0.28)'; c.lineWidth = 0.9 * s;
-      c.beginPath(); c.moveTo(-0.5 * s, -20.5 * s); c.lineTo(0.4 * s, -15.5 * s); c.stroke();
-
-      // Detailed sculpted zombie head tilted slightly forward
-      c.save();
-      c.translate(0.8 * s, -24.8 * s);
-      c.rotate(0.14 + Math.sin(ph * 1.1) * 0.08);
-
-      // Cranium + gaunt sunken jaw contour
-      c.fillStyle = skin;
-      c.beginPath();
-      c.arc(0, -1.2 * s, 8.1 * s, Math.PI * 0.9, Math.PI * 2.1);
-      c.lineTo(7.2 * s, 4.4 * s);
-      c.quadraticCurveTo(3.2 * s, 7.6 * s, -1.4 * s, 6.2 * s);
-      c.quadraticCurveTo(-6.2 * s, 4.8 * s, -7.2 * s, 0.2 * s);
-      c.closePath();
-      c.fill();
-
-      // Shaded cheekbone hollow & brow ridge
-      c.fillStyle = 'rgba(30,40,22,0.38)';
-      c.beginPath(); c.ellipse(2.6 * s, 1.4 * s, 3.2 * s, 1.5 * s, -0.18, 0, Math.PI * 2); c.fill();
-      c.beginPath(); c.ellipse(-5.6 * s, 0.2 * s, 2.0 * s, 2.8 * s, 0, 0, Math.PI * 2); c.fill();
-
-      // Crooked ear
-      c.fillStyle = skinDark;
-      c.beginPath(); c.ellipse(-6.8 * s, -0.5 * s, 1.7 * s, 2.5 * s, -0.15, 0, Math.PI * 2); c.fill();
-
-      // Messy dark hair tufts & thinning strands
-      c.fillStyle = '#1E1B18';
-      c.beginPath();
-      c.moveTo(-7.6 * s, -2.5 * s);
-      c.quadraticCurveTo(-8.8 * s, -9.8 * s, -1.8 * s, -10.2 * s);
-      c.lineTo(-0.4 * s, -7.8 * s);
-      c.lineTo(2.4 * s, -10.0 * s);
-      c.lineTo(4.0 * s, -7.2 * s);
-      c.lineTo(6.6 * s, -8.5 * s);
-      c.lineTo(5.6 * s, -5.0 * s);
-      c.quadraticCurveTo(-1.0 * s, -6.2 * s, -7.2 * s, -2.5 * s);
-      c.closePath();
-      c.fill();
-
-      // Stitched forehead scar
-      c.strokeStyle = '#3F1D1D'; c.lineWidth = 0.9 * s;
-      c.beginPath(); c.moveTo(-1.6 * s, -5.8 * s); c.lineTo(2.4 * s, -4.4 * s); c.stroke();
-      c.strokeStyle = '#1E1B18'; c.lineWidth = 0.65 * s;
-      for (let si = 0; si < 3; si++) {
-        const sx = -0.8 * s + si * 1.2 * s;
-        const sy = -5.5 * s + si * 0.42 * s;
-        c.beginPath(); c.moveTo(sx - 0.3 * s, sy - 0.9 * s); c.lineTo(sx + 0.3 * s, sy + 0.9 * s); c.stroke();
-      }
-
-      // Sunken dark eye socket + eerie glowing pale-lime eye (layered circles, zero RadialGradient)
-      c.fillStyle = '#141B12';
-      c.beginPath(); c.ellipse(3.8 * s, -1.8 * s, 2.7 * s, 2.2 * s, -0.1, 0, Math.PI * 2); c.fill();
-      c.fillStyle = 'rgba(190, 242, 100, 0.34)';
-      c.beginPath(); c.arc(4.2 * s, -1.8 * s, 3.0 * s, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#D9F99D';
-      c.beginPath(); c.arc(4.3 * s, -1.8 * s, 1.35 * s, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#365314';
-      c.beginPath(); c.arc(4.6 * s, -1.8 * s, 0.55 * s, 0, Math.PI * 2); c.fill();
-
-      // Open slack jaw with dark interior & crooked pale teeth
-      const jawOpen = 1.8 * s + Math.max(0, Math.sin(this.t * 4.5 + zb.phase)) * 1.2 * s + (zb.chasing ? 1.1 * s : 0);
-      c.fillStyle = '#2B1115';
-      c.beginPath();
-      c.ellipse(3.8 * s, 3.4 * s, 3.6 * s, jawOpen * 0.72, 0.08, 0, Math.PI * 2);
-      c.fill();
-      c.fillStyle = '#E7E5D0';
-      c.fillRect(1.8 * s, 2.1 * s, 1.1 * s, 1.2 * s);
-      c.fillRect(3.6 * s, 2.0 * s, 1.2 * s, 1.4 * s);
-      c.fillRect(5.4 * s, 2.3 * s, 0.9 * s, 1.0 * s);
-      c.fillRect(2.7 * s, 3.5 * s + jawOpen * 0.25, 1.1 * s, 1.0 * s);
-      c.fillRect(4.6 * s, 3.4 * s + jawOpen * 0.25, 1.0 * s, 1.1 * s);
-
-      c.restore(); // end head
-
-      // Outstretched crooked FRONT arm reaching hungrily forward (+X) toward prey
-      const frontArmA = 1.42 - reachWave * 0.9 + (zb.chasing ? 0.14 : 0);
-      this.drawLimb2(c, 3.0 * s, -12.4 * s, frontArmA, 7.8 * s, 0.22, 7.6 * s, 4.4 * s, 3.5 * s, coatCol, coatCol, skin, 2.5 * s);
-      // Front clawed hand reaching forward with 3 bony curved fingers
-      c.save();
-      c.translate(3.0 * s + Math.sin(frontArmA) * 7.8 * s + Math.sin(frontArmA + 0.22) * 7.6 * s, -12.4 * s + Math.cos(frontArmA) * 7.8 * s + Math.cos(frontArmA + 0.22) * 7.6 * s);
-      c.strokeStyle = skin; c.lineWidth = 1.1 * s; c.lineCap = 'round';
-      c.beginPath();
-      c.moveTo(0, -1.2 * s); c.quadraticCurveTo(2.4 * s, -1.8 * s, 3.8 * s, -0.6 * s);
-      c.moveTo(0, 0); c.quadraticCurveTo(2.8 * s, -0.1 * s, 4.2 * s, 1.1 * s);
-      c.moveTo(0, 1.2 * s); c.quadraticCurveTo(2.2 * s, 1.5 * s, 3.2 * s, 2.7 * s);
-      c.stroke();
-      c.restore();
-
-      c.restore(); // end torso
-      c.restore(); // end zombie
     }
   }
 
   private drawGeese(c: CanvasRenderingContext2D) {
-    const night = this.nightF > 0.5;
-    const bodyCol = night ? '#94A3B8' : '#786250';
-    const wingUpper = night ? '#CBD5E1' : '#9B8571';
-    const wingTip = night ? '#475569' : '#2C241E';
+    this.ensureAutumnSprites();
+    if (!this.auGooseImg || !this.auGooseImg.complete || this.auGooseImg.naturalWidth === 0) return;
     for (const g of this.geese) {
-      const s = 1.05 * this.d * g.scale;
+      const s = 1.12 * this.d * g.scale;
       const dir = g.vx >= 0 ? 1 : -1;
-      const pitch = clamp(g.vy / (240 * this.d), -0.4, 0.4);
-      // 2-segment wing articulation: wrist lags behind shoulder!
-      const p1 = Math.sin(g.wingPhase);
-      const p2 = Math.sin(g.wingPhase - 0.85);
-      const elbowY = -p1 * 11 * s;
-      const tipY = elbowY - p2 * 11 * s;
+      const pitch = clamp(g.vy / (240 * this.d), -0.35, 0.35);
+      const flap = Math.sin(g.wingPhase);
+      const bobY = flap * 3.0 * s;
+      const sqY = 1 - Math.abs(flap) * 0.14;
+      const sqX = 1 + Math.abs(flap) * 0.06;
+      const w = 56 * s;
+      const h = w * (this.auGooseImg.naturalHeight / this.auGooseImg.naturalWidth);
 
       c.save();
-      c.translate(g.x, g.y);
+      c.translate(g.x, g.y + bobY);
       c.scale(dir, 1);
-      c.rotate(pitch);
-
-      // Far wing (shaded behind body)
-      c.fillStyle = wingTip;
-      c.beginPath();
-      c.moveTo(1 * s, -1 * s);
-      c.lineTo(-3 * s, elbowY * 0.82 - 3 * s);
-      c.lineTo(-10 * s, tipY * 0.76 - 2 * s);
-      c.lineTo(-7 * s, 0);
-      c.closePath();
-      c.fill();
-
-      // Trailing dark legs/feet
-      c.strokeStyle = '#1E1B18'; c.lineWidth = 1.5 * s;
-      c.beginPath(); c.moveTo(-7 * s, 1.5 * s); c.lineTo(-13 * s, 2.2 * s); c.stroke();
-      // White rump & tail fan
-      c.fillStyle = '#F8FAFC';
-      c.beginPath(); c.moveTo(-7 * s, -1.5 * s); c.lineTo(-13.5 * s, -2.8 * s); c.lineTo(-12.5 * s, 2.2 * s); c.lineTo(-7 * s, 2 * s); c.closePath(); c.fill();
-      // Plump aerodynamic body
-      c.fillStyle = bodyCol;
-      c.beginPath(); c.ellipse(-1 * s, 0, 8.2 * s, 3.8 * s, 0, 0, Math.PI * 2); c.fill();
-      // Extended Canada-goose neck & black head
-      c.strokeStyle = '#24201D'; c.lineWidth = 3 * s; c.lineCap = 'round';
-      c.beginPath(); c.moveTo(5.5 * s, -1 * s); c.quadraticCurveTo(11 * s, -1.5 * s, 14.5 * s, -3 * s); c.stroke();
-      c.fillStyle = '#1E1B18'; c.beginPath(); c.ellipse(15.5 * s, -3.3 * s, 2.6 * s, 1.9 * s, 0, 0, Math.PI * 2); c.fill();
-      // Signature white cheek patch & beak
-      c.fillStyle = '#F8FAFC'; c.beginPath(); c.ellipse(15 * s, -2.6 * s, 1.2 * s, 0.9 * s, 0.3, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#11100E'; c.beginPath(); c.moveTo(17.8 * s, -3.8 * s); c.lineTo(21.2 * s, -2.8 * s); c.lineTo(17.6 * s, -2.1 * s); c.closePath(); c.fill();
-
-      // Near articulated 2-segment wing with dark primary feathers
-      c.fillStyle = wingUpper;
-      c.beginPath();
-      c.moveTo(3 * s, -1 * s);
-      c.lineTo(-1 * s, elbowY - 2 * s);
-      c.lineTo(-8 * s, elbowY * 0.72 + 1.5 * s);
-      c.lineTo(-5 * s, 1.5 * s);
-      c.closePath();
-      c.fill();
-      c.fillStyle = wingTip;
-      c.beginPath();
-      c.moveTo(-1 * s, elbowY - 2 * s);
-      c.lineTo(-11 * s, tipY - 1.5 * s);
-      c.lineTo(-14.5 * s, tipY + 2 * s);
-      c.lineTo(-7.5 * s, elbowY * 0.72 + 1.8 * s);
-      c.closePath();
-      c.fill();
-
+      c.rotate(pitch + flap * 0.04);
+      drawRigGoose(c, this.auGooseImg, -w * 0.5, -h * 0.5, w, h, g.wingPhase);
       c.restore();
     }
   }
 
   private drawBats(c: CanvasRenderingContext2D) {
+    this.ensureAutumnSprites();
+    if (!this.auBatImg || !this.auBatImg.complete || this.auBatImg.naturalWidth === 0) return;
     for (const b of this.bats) {
-      const s = 1.08 * this.d * b.scale;
+      const s = 1.12 * this.d * b.scale;
       const dir = b.vx >= 0 ? 1 : -1;
-      const flap1 = Math.sin(b.wingPhase);
-      const flap2 = Math.sin(b.wingPhase - 0.7);
-      const wristX = 9.5 * s;
-      const wristY = -4.5 * s - flap1 * 8.5 * s;
-      const tipX = 20 * s;
-      const tipY = -1 * s - flap2 * 11 * s;
+      const flap = Math.sin(b.wingPhase);
+      const bobY = flap * 3.2 * s;
+      const sqY = 1 - Math.abs(flap) * 0.24;
+      const sqX = 1 + Math.abs(flap) * 0.08;
+      const w = 54 * s;
+      const h = w * (this.auBatImg.naturalHeight / this.auBatImg.naturalWidth);
 
       c.save();
-      c.translate(b.x, b.y);
+      c.translate(b.x, b.y + bobY);
       c.scale(dir, 1);
-      c.rotate(Math.sin(b.wingPhase) * 0.08);
-
-      // Both articulated webbed wings with radiating finger bones
-      for (const side of [-1, 1]) {
-        c.save();
-        c.scale(side, 1);
-        // Translucent scalloped membrane
-        c.fillStyle = 'rgba(26,20,38,0.88)';
-        c.beginPath();
-        c.moveTo(1.5 * s, -1.5 * s);
-        c.quadraticCurveTo(wristX * 0.55, wristY - 2 * s, wristX, wristY);
-        c.quadraticCurveTo((wristX + tipX) * 0.55, (wristY + tipY) * 0.55 - 1 * s, tipX, tipY);
-        c.quadraticCurveTo(tipX * 0.72, tipY * 0.35 + 4 * s, 12.5 * s, 3.8 * s + flap2 * 2 * s);
-        c.quadraticCurveTo(9.5 * s, 1.8 * s, 6.2 * s, 4.5 * s + flap1 * 1.5 * s);
-        c.quadraticCurveTo(3.5 * s, 2.5 * s, 1.5 * s, 4.2 * s);
-        c.closePath();
-        c.fill();
-        // Leading arm bone + finger ribs
-        c.strokeStyle = '#3B2F4A';
-        c.lineWidth = 1.2 * s;
-        c.beginPath();
-        c.moveTo(1.5 * s, -1 * s);
-        c.lineTo(wristX, wristY);
-        c.lineTo(tipX, tipY);
-        c.moveTo(wristX, wristY);
-        c.lineTo(12.5 * s, 3.8 * s + flap2 * 2 * s);
-        c.moveTo(wristX, wristY);
-        c.lineTo(6.2 * s, 4.5 * s + flap1 * 1.5 * s);
-        c.stroke();
-        c.restore();
-      }
-      // Furry body, pointed ears & subtle amber eyes
-      c.fillStyle = '#181424';
-      c.beginPath(); c.ellipse(0, 0.5 * s, 3.6 * s, 5.2 * s, 0, 0, Math.PI * 2); c.fill();
-      c.beginPath(); c.arc(0, -4.5 * s, 3.1 * s, 0, Math.PI * 2); c.fill();
-      c.beginPath(); c.moveTo(-2.2 * s, -6.2 * s); c.lineTo(-3 * s, -10.5 * s); c.lineTo(-0.4 * s, -6.8 * s); c.fill();
-      c.beginPath(); c.moveTo(2.2 * s, -6.2 * s); c.lineTo(3 * s, -10.5 * s); c.lineTo(0.4 * s, -6.8 * s); c.fill();
-      if (this.halloweenOn || this.nightF > 0.35) {
-        c.fillStyle = '#FDE047';
-        c.beginPath(); c.arc(-1.1 * s, -4.8 * s, 0.65 * s, 0, Math.PI * 2); c.arc(1.1 * s, -4.8 * s, 0.65 * s, 0, Math.PI * 2); c.fill();
-      }
+      c.rotate(flap * 0.07);
+      drawRigBat(c, this.auBatImg, -w * 0.5, -h * 0.5, w, h, b.wingPhase);
       c.restore();
     }
   }

@@ -36,6 +36,18 @@ jobs:
               for img in "$dir"/*.png; do
                 [ -f "$img" ] && cp -n "$img" app/src/main/res/drawable-nodpi/ || true
               done
+              if [ -d "$dir/mower_drawn" ]; then
+                for img in mower_body_drawn.png mower_wheel_rear_drawn.png mower_wheel_front_drawn.png mower_grass_spray_drawn.png; do
+                  [ -f "$dir/mower_drawn/$img" ] && cp -f "$dir/mower_drawn/$img" app/src/main/res/drawable-nodpi/ || true
+                done
+              fi
+              for sub in spring_drawn summer_drawn autumn_drawn; do
+                if [ -d "$dir/$sub" ]; then
+                  for img in "$dir/$sub"/*.png; do
+                    [ -f "$img" ] && cp -f "$img" app/src/main/res/drawable-nodpi/ || true
+                  done
+                fi
+              done
             fi
           done
 

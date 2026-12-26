@@ -1820,6 +1820,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                     switchChecked={settings.spring_mower_on}
                     onSwitchChange={(v) => handleUpdate('spring_mower_on', v)}
                   >
+                    <SettingImage src="/assets/mower_drawn/gardener_mower_drawn.png" alt="Le tracteur tondeuse et le jardinier" />
                     <ToggleRow
                       label="Activer la tondeuse autoportée"
                       checked={settings.spring_mower_on}

@@ -17,6 +17,14 @@ class SummerEngine {
     private var d = 1f
     private var t = 0f
     private var bgBmp: Bitmap? = null
+    private var smManBmp: Bitmap? = null
+    private var smWomanBmp: Bitmap? = null
+    private var smKidBmp: Bitmap? = null
+    private var smBallBmp: Bitmap? = null
+    private var smDolphinBmp: Bitmap? = null
+    private var smCrabBmp: Bitmap? = null
+    private var smGullUpBmp: Bitmap? = null
+    private var smGullDownBmp: Bitmap? = null
     private var dimAlpha = 0.3f
     private var batterySaver = false
 
@@ -187,6 +195,25 @@ class SummerEngine {
     private val shellCols = intArrayOf(Color.rgb(255, 229, 217), Color.rgb(255, 202, 212), Color.rgb(255, 243, 176), Color.rgb(244, 162, 97), Color.rgb(255, 133, 122))
 
     fun setBgImage(bmp: Bitmap?) { bgBmp = bmp }
+    fun setSummerSprites(
+        man: Bitmap?,
+        woman: Bitmap?,
+        kid: Bitmap?,
+        ballBmp: Bitmap?,
+        dolphin: Bitmap?,
+        crab: Bitmap?,
+        gullUp: Bitmap?,
+        gullDown: Bitmap?
+    ) {
+        smManBmp = man
+        smWomanBmp = woman
+        smKidBmp = kid
+        smBallBmp = ballBmp
+        smDolphinBmp = dolphin
+        smCrabBmp = crab
+        smGullUpBmp = gullUp
+        smGullDownBmp = gullDown
+    }
     fun setBatterySaver(active: Boolean) { batterySaver = active }
     fun setDeviceTilt(raw: Float) { tiltRaw = raw.coerceIn(-1f, 1f) }
 
@@ -1160,85 +1187,44 @@ class SummerEngine {
     }
 
     private fun drawDolphins(c: Canvas) {
-        p.style = Paint.Style.FILL
+        val bmp = smDolphinBmp ?: return
+        if (bmp.isRecycled || bmp.width <= 0 || bmp.height <= 0) return
+        val ratio = bmp.height.toFloat() / bmp.width.toFloat()
         for (dl in dolphins) {
-            val s = d * 1.05f
-            val tailFlex = sin(t * 10f + dl.x * 0.05f) * 0.28f
+            val s = d * 1.15f * dl.scale
+            val w = 68f * s
+            val h = w * ratio
             c.save()
             c.translate(dl.x, dl.y)
-            c.scale(dl.dir * dl.scale, dl.scale)
+            c.scale(dl.dir, 1f)
             c.rotate(Math.toDegrees(dl.rot.toDouble()).toFloat())
-            // Articulated tail peduncle & flexing horizontal flukes
-            c.save()
-            c.translate(-17f * s, 0.5f * s)
-            c.rotate(tailFlex * 57.29578f)
-            p.color = Color.rgb(59, 92, 120)
-            path.reset(); path.moveTo(2f * s, -4.5f * s); path.lineTo(-10f * s, -2f * s); path.lineTo(-10f * s, 2f * s); path.lineTo(2f * s, 4.5f * s); path.close()
-            c.drawPath(path, p)
-            c.translate(-10f * s, 0f)
-            c.rotate(tailFlex * 0.8f * 57.29578f)
-            p.color = Color.rgb(43, 70, 94)
-            path.reset()
-            path.moveTo(2f * s, 0f)
-            path.quadTo(-8f * s, -10.5f * s, -10f * s, -9f * s)
-            path.quadTo(-5f * s, -1f * s, -4f * s, 0f)
-            path.quadTo(-5f * s, 1f * s, -10f * s, 9f * s)
-            path.quadTo(-8f * s, 10.5f * s, 2f * s, 0f)
-            c.drawPath(path, p)
-            c.restore()
-            // Hydrodynamic body & bottlenose rostrum
-            p.color = Color.rgb(71, 106, 138)
-            path.reset()
-            path.moveTo(24f * s, 1.8f * s)
-            path.quadTo(18f * s, -1.5f * s, 14f * s, -5f * s)
-            path.quadTo(2f * s, -11.5f * s, -17f * s, -4f * s)
-            path.quadTo(-17f * s, 4f * s, -6f * s, 6.8f * s)
-            path.quadTo(10f * s, 8.2f * s, 19f * s, 3.8f * s)
-            path.quadTo(22.5f * s, 3.5f * s, 24f * s, 1.8f * s)
-            c.drawPath(path, p)
-            // Cream-silver belly
-            p.color = Color.rgb(220, 230, 240)
-            rect.set(-12f * s, 0.8f * s, 16f * s, 7.2f * s)
-            c.drawOval(rect, p)
-            // Wet dorsal highlight
-            p.style = Paint.Style.STROKE; p.color = Color.argb(107, 255, 255, 255); p.strokeWidth = 1.6f * s
-            path.reset(); path.moveTo(-10f * s, -5.5f * s); path.quadTo(2f * s, -8.5f * s, 11f * s, -5f * s)
-            c.drawPath(path, p)
-            p.style = Paint.Style.FILL
-            // Falcate dorsal fin & curved pectoral flipper
-            p.color = Color.rgb(51, 78, 104)
-            path.reset(); path.moveTo(-5f * s, -7f * s); path.quadTo(-8f * s, -17f * s, -12f * s, -15f * s); path.quadTo(-7f * s, -10f * s, 3f * s, -7f * s); path.close()
-            c.drawPath(path, p)
-            path.reset(); path.moveTo(5f * s, 4f * s); path.quadTo(-1f * s, 12.5f * s, -5f * s, 11f * s); path.quadTo(-1f * s, 6.5f * s, 1f * s, 3f * s); path.close()
-            c.drawPath(path, p)
-            // Eye & smile line
-            p.color = Color.rgb(15, 23, 42); c.drawCircle(14f * s, -0.8f * s, 1.2f * s, p)
-            p.color = Color.WHITE; c.drawCircle(13.7f * s, -1.2f * s, 0.35f * s, p)
-            p.style = Paint.Style.STROKE; p.color = Color.rgb(30, 41, 59); p.strokeWidth = 0.8f * s
-            path.reset(); path.moveTo(16.5f * s, 2.2f * s); path.quadTo(20f * s, 2.6f * s, 23f * s, 1.8f * s)
-            c.drawPath(path, p)
-            p.style = Paint.Style.FILL
+            SpriteRig.drawDolphin(c, bmp, pBg, srcRect, dstRect, -w * 0.5f, -h * 0.5f, w, h, t * 8.5f + dl.x * 0.04f)
             c.restore()
         }
     }
 
     private fun drawChars(c: Canvas) {
-        val sandalCol = Color.rgb(124, 83, 56)
-        val sandalShade = Color.rgb(88, 56, 36)
-        val hairCol = Color.rgb(88, 56, 38)
-        for (ch in chars) {
-            val s = ch.size * d * 1.06f
+        p.style = Paint.Style.FILL
+        for (idx in chars.indices) {
+            val ch = chars[idx]
+            val pick = idx % 3
+            val bmp = when (pick) {
+                0 -> smManBmp
+                1 -> smWomanBmp
+                else -> smKidBmp
+            } ?: continue
+            if (bmp.isRecycled || bmp.width <= 0 || bmp.height <= 0) continue
+            val s = ch.size * d * 1.15f
             val gy = ch.groundY - ch.jumpY
-            val breath = sin(t * 2.2f + ch.phase) * 0.42f * s
-            val air = ch.jumpY > 1f * d
-            val walking = (ch.mode == 0 || ch.mode == 1) && ch.pauseTimer <= 0f && abs(ch.targetX - ch.x) > 10f * d && !air
-            val ph = ch.phase
-            val bob = if (walking) abs(sin(ph)) * 2.2f * s else 0f
-            val skinShade = lerpColor(ch.skin, Color.rgb(72, 42, 34), 0.2f)
-            val outfitShade = lerpColor(ch.outfit, Color.rgb(24, 28, 42), 0.24f)
-            val shortsCol = Color.rgb(241, 245, 249)
-            val shortsShade = Color.rgb(198, 210, 224)
+            val walking = (ch.mode == 0 || ch.mode == 1) && ch.pauseTimer <= 0f && abs(ch.targetX - ch.x) > 10f * d
+            val ph = ch.phase * 1.15f
+            val bob = if (walking) abs(sin(ph)) * 3.0f * s else sin(t * 2.1f + idx) * 0.8f * s
+            val swayRot = if (walking) sin(ph) * 0.055f else sin(t * 1.8f + idx) * 0.025f
+            val h = (if (pick == 2) 58f else 76f) * s
+            val w = h * (bmp.width.toFloat() / bmp.height.toFloat())
+
             if (ch.mode == 2) {
+                p.style = Paint.Style.FILL
                 p.color = Color.rgb(223, 186, 120)
                 c.drawRect(ch.x + ch.dir * 20f * s, ch.groundY - 12f * s, ch.x + ch.dir * 40f * s, ch.groundY + 2f * s, p)
                 c.drawRect(ch.x + ch.dir * 22f * s, ch.groundY - 22f * s, ch.x + ch.dir * 28f * s, ch.groundY - 12f * s, p)
@@ -1251,130 +1237,19 @@ class SummerEngine {
                 c.drawPath(path, p)
             }
             val shS = (1f - ch.jumpY / (160f * d)).coerceIn(0.35f, 1f)
-            p.color = Color.argb((52f * shS).toInt(), 0, 0, 0)
-            rect.set(ch.x - 13f * s * shS, ch.groundY + 3f * s - 3.6f * s * shS, ch.x + 13f * s * shS, ch.groundY + 3f * s + 3.6f * s * shS)
+            p.style = Paint.Style.FILL
+            p.color = Color.argb((56f * shS).toInt(), 0, 0, 0)
+            rect.set(ch.x - 15f * s * shS, ch.groundY + 3f * s - 3.6f * s * shS, ch.x + 15f * s * shS, ch.groundY + 3f * s + 3.6f * s * shS)
             c.drawOval(rect, p)
 
             c.save()
             c.translate(ch.x, gy - bob)
             c.scale(ch.dir, 1f)
-            // Articulated 2-segment legs & sandals with stride
-            val legA = if (air) 0.35f else if (walking) sin(ph) * 0.44f else 0.04f
-            val bend1 = if (air) -0.45f else if (walking) -max(0f, -cos(ph)) * 0.52f else -0.04f
-            val bend2 = if (air) -0.45f else if (walking) -max(0f, cos(ph)) * 0.52f else -0.04f
-            drawLimb2(c, -2.3f * s, -14f * s, -legA, 7.8f * s, bend2, 7.2f * s, 4.4f * s, 3.6f * s, skinShade, skinShade, sandalShade, 2.5f * s)
-            drawLimb2(c, 2.3f * s, -14f * s, legA, 7.8f * s, bend1, 7.2f * s, 4.6f * s, 3.8f * s, ch.skin, ch.skin, sandalCol, 2.7f * s)
-
-            // Back swinging arm (depth shaded)
-            val backArm = if (ch.mode == 1 && !walking) -0.6f + sin(t * 4f + ch.phase) * 0.25f else if (walking) legA * 0.68f else -0.16f + sin(t * 1.8f + ch.phase) * 0.08f
-            drawLimb2(c, -2.8f * s, -26.2f * s - breath * 0.4f, backArm, 6.8f * s, 0.44f, 5.8f * s, 3.5f * s, 2.9f * s, skinShade, skinShade, skinShade, 1.85f * s)
-
-            // Contoured summer shirt with side shading & stripe + shorts trim
-            val tyOff = -breath * 0.4f
-            p.color = ch.outfit
-            path.reset()
-            path.moveTo(-6.8f * s, -28.6f * s + tyOff); path.lineTo(6.8f * s, -28.6f * s + tyOff)
-            path.quadTo(8.4f * s, -21f * s + tyOff, 7.6f * s, -15.2f * s + tyOff)
-            path.lineTo(-7.6f * s, -15.2f * s + tyOff)
-            path.quadTo(-8.4f * s, -21f * s + tyOff, -6.8f * s, -28.6f * s + tyOff)
-            path.close()
-            c.drawPath(path, p)
-            p.color = outfitShade
-            path.reset()
-            path.moveTo(-6.8f * s, -28.6f * s + tyOff); path.lineTo(-1.8f * s, -28.6f * s + tyOff)
-            path.lineTo(-2.4f * s, -15.2f * s + tyOff); path.lineTo(-7.6f * s, -15.2f * s + tyOff)
-            path.quadTo(-8.4f * s, -21f * s + tyOff, -6.8f * s, -28.6f * s + tyOff); path.close()
-            c.drawPath(path, p)
-            p.color = Color.argb(95, 255, 255, 255)
-            c.drawRect(-7.2f * s, -21.2f * s + tyOff, 7.2f * s, -19.1f * s + tyOff, p)
-            // Shorts with subtle shadow
-            p.color = shortsCol
-            rect.set(-7.6f * s, -15.6f * s + tyOff, 7.6f * s, -11.2f * s + tyOff)
-            c.drawRoundRect(rect, 2.2f * s, 2.2f * s, p)
-            p.color = shortsShade
-            c.drawRect(-7.6f * s, -15.6f * s + tyOff, -1.6f * s, -11.2f * s + tyOff, p)
-
-            // Neck with chin shadow
-            p.color = ch.skin
-            c.drawRect(-2.2f * s, -32.2f * s + tyOff, 2.2f * s, -27.8f * s + tyOff, p)
-            p.color = skinShade
-            rect.set(-2.2f * s, -32.2f * s + tyOff, 2.2f * s, -30.0f * s + tyOff)
-            c.drawOval(rect, p)
-
-            // Sculpted profile head group with subtle lookTilt
-            c.save()
-            c.translate(0.3f * s, -35.8f * s + tyOff)
-            c.rotate(ch.lookTilt * 57.29578f)
-            // Back hair
-            p.color = hairCol
-            rect.set(-9.0f * s, -5.8f * s, 2.0f * s, 6.2f * s)
-            c.drawOval(rect, p)
-            // Face + nose tip
-            p.color = ch.skin
-            rect.set(-7.4f * s, -7.6f * s, 8.0f * s, 7.4f * s)
-            c.drawOval(rect, p)
-            path.reset()
-            path.moveTo(6.5f * s, -1.8f * s); path.lineTo(9.1f * s, 0.3f * s); path.lineTo(6.9f * s, 2.0f * s); path.close()
-            c.drawPath(path, p)
-            // Ear with inner shade
-            c.drawCircle(-1.6f * s, 0.4f * s, 2.0f * s, p)
-            p.color = skinShade
-            c.drawCircle(-1.6f * s, 0.4f * s, 0.9f * s, p)
-            // Rosy cheek & warm smile
-            p.color = Color.argb(72, 244, 114, 182)
-            rect.set(2.8f * s, 1.4f * s, 6.6f * s, 4.0f * s)
-            c.drawOval(rect, p)
-            p.style = Paint.Style.STROKE; p.color = Color.rgb(138, 72, 58); p.strokeWidth = 1.0f * s; p.strokeCap = Paint.Cap.ROUND
-            path.reset(); path.moveTo(4.2f * s, 3.6f * s); path.quadTo(5.6f * s, 4.5f * s, 6.9f * s, 3.3f * s); c.drawPath(path, p)
-            // Sleek sunglasses with temple arm & crisp reflection
-            p.color = Color.rgb(15, 23, 42); p.strokeWidth = 1.25f * s
-            c.drawLine(-2.4f * s, -1.6f * s, 0.2f * s, -1.6f * s, p)
-            p.style = Paint.Style.FILL
-            rect.set(-0.2f * s, -3.2f * s, 7.5f * s, 0.3f * s)
-            c.drawRoundRect(rect, 1.3f * s, 1.3f * s, p)
-            p.style = Paint.Style.STROKE; p.color = Color.argb(175, 255, 255, 255); p.strokeWidth = 1.1f * s
-            c.drawLine(1.0f * s, -2.5f * s, 2.8f * s, -0.5f * s, p)
-            p.style = Paint.Style.FILL
-
-            // Soft curved draped hat ribbon
-            val ribWave = sin(t * 4.2f + ch.phase) * 2.0f * s
-            p.color = ch.outfit
-            path.reset()
-            path.moveTo(-6.8f * s, -5.8f * s)
-            path.cubicTo(-10.8f * s + ribWave * 0.4f, -3.0f * s, -12.0f * s + ribWave, 2.0f * s, -9.8f * s + ribWave * 1.1f, 5.2f * s)
-            path.lineTo(-7.8f * s + ribWave, 4.6f * s)
-            path.cubicTo(-9.6f * s + ribWave * 0.7f, 1.6f * s, -8.6f * s + ribWave * 0.3f, -2.2f * s, -5.4f * s, -5.2f * s)
-            path.close()
-            c.drawPath(path, p)
-            // Sun hat + shaded brim underside + band
-            p.color = lerpColor(ch.hatColor, Color.rgb(122, 102, 74), 0.22f)
-            rect.set(-13.8f * s, -7.8f * s, 14.0f * s, -2.0f * s)
-            c.drawOval(rect, p)
-            p.color = ch.hatColor
-            rect.set(-13.4f * s, -9.0f * s, 13.6f * s, -3.2f * s)
-            c.drawOval(rect, p)
-            rect.set(-7.6f * s, -13.6f * s, 7.6f * s, 1.6f * s)
-            c.drawArc(rect, 180f, 180f, true, p)
-            p.color = ch.outfit
-            c.drawRect(-7.4f * s, -7.8f * s, 7.4f * s, -5.8f * s, p)
-            c.restore()
-
-            // Mode-specific front arm
-            when (ch.mode) {
-                1 -> {
-                    val wave = sin(t * 5f + ch.phase) * 0.32f
-                    drawLimb2(c, 2.8f * s, -26.2f * s + tyOff, 0.85f + wave, 6.8f * s, 0.9f, 6f * s, 3.6f * s, 3f * s, ch.skin, ch.skin, ch.skin, 1.9f * s)
-                }
-                2 -> {
-                    val scoop = sin(t * 4.2f + ch.phase) * 0.25f
-                    drawLimb2(c, 2.8f * s, -26.2f * s + tyOff, 0.4f + scoop, 6.8f * s, 0.5f, 6f * s, 3.6f * s, 3f * s, ch.skin, ch.skin, ch.skin, 1.9f * s)
-                    p.color = Color.rgb(245, 158, 11)
-                    c.drawRect(10f * s, -18f * s + scoop * 6f * s, 14f * s, -12f * s + scoop * 6f * s, p)
-                }
-                else -> {
-                    val frontArm = if (walking) -legA * 0.68f else 0.2f + sin(t * 1.9f + ch.phase) * 0.06f
-                    drawLimb2(c, 2.8f * s, -26.2f * s + tyOff, frontArm, 6.8f * s, 0.45f, 5.8f * s, 3.6f * s, 3f * s, ch.skin, ch.skin, ch.skin, 1.9f * s)
-                }
+            c.rotate((swayRot * 0.45f + (if (ch.mode == 2) 0.06f else 0f)) * 57.29578f)
+            when (pick) {
+                0 -> SpriteRig.drawSummerMan(c, bmp, pBg, srcRect, dstRect, -w * 0.5f, -h * 0.96f, w, h, ph, walking, t, idx.toFloat())
+                1 -> SpriteRig.drawSummerWoman(c, bmp, pBg, srcRect, dstRect, -w * 0.5f, -h * 0.96f, w, h, ph, walking, ch.mode == 1, t, idx.toFloat())
+                else -> SpriteRig.drawSummerKid(c, bmp, pBg, srcRect, dstRect, -w * 0.5f, -h * 0.96f, w, h, ph, walking, ch.mode == 2, t, idx.toFloat())
             }
             c.restore()
         }
@@ -1382,124 +1257,66 @@ class SummerEngine {
 
     private fun drawBeachBall(c: Canvas) {
         if (!ball.active) return
-        c.save(); c.translate(ball.x, ball.y); c.rotate(Math.toDegrees(ball.rot.toDouble()).toFloat())
-        val cols = intArrayOf(Color.rgb(239, 68, 68), Color.WHITE, Color.rgb(56, 189, 248), Color.rgb(250, 204, 21))
-        rect.set(-ball.r, -ball.r, ball.r, ball.r)
-        for (i in 0..3) { p.color = cols[i]; c.drawArc(rect, i * 90f, 90f, true, p) }
-        p.color = Color.WHITE; c.drawCircle(0f, 0f, ball.r * 0.25f, p); c.restore()
+        val bmp = smBallBmp ?: return
+        if (bmp.isRecycled || bmp.width <= 0 || bmp.height <= 0) return
+        val sz = ball.r * 2.15f
+        c.save()
+        c.translate(ball.x, ball.y)
+        c.rotate(Math.toDegrees(ball.rot.toDouble()).toFloat())
+        dstRect.set(-sz * 0.5f, -sz * 0.5f, sz * 0.5f, sz * 0.5f)
+        c.drawBitmap(bmp, null, dstRect, pBg)
+        c.restore()
     }
 
     private fun drawCrabs(c: Canvas) {
+        val bmp = smCrabBmp ?: return
+        if (bmp.isRecycled || bmp.width <= 0 || bmp.height <= 0) return
+        val ratio = bmp.height.toFloat() / bmp.width.toFloat()
+        p.style = Paint.Style.FILL
         for (cr in crabs) {
-            val s = cr.size * d * 1.08f
+            val s = cr.size * d * 1.15f
             val cy = cr.groundY - cr.jumpY
             val shS = (1f - cr.jumpY / (200f * d)).coerceIn(0.35f, 1f)
-            p.color = Color.argb((62f * shS).toInt(), 0, 0, 0)
-            rect.set(cr.x - 14.5f * s * shS, cr.groundY + 3f * s - 4f * s * shS, cr.x + 14.5f * s * shS, cr.groundY + 3f * s + 4f * s * shS)
+            val w = 42f * s
+            val h = w * ratio
+            val walking = cr.state == 0 || cr.state == 2
+            val scuttle = if (walking) sin(if (cr.state == 2) t * 22f else cr.phase * 2.2f) * 0.09f else sin(t * 2.8f + cr.phase) * 0.025f
+            val bob = if (walking) abs(sin(cr.phase * 2.2f)) * 1.8f * s else 0f
+            val snapScale = 1f + cr.clawSnap * 0.08f * abs(sin(t * 12f))
+
+            p.color = Color.argb((61f * shS).toInt(), 0, 0, 0)
+            rect.set(cr.x - w * 0.38f * shS, cr.groundY + 3f * s - 4f * s * shS, cr.x + w * 0.38f * shS, cr.groundY + 3f * s + 4f * s * shS)
             c.drawOval(rect, p)
 
             c.save()
-            c.translate(cr.x, cy)
-            if (cr.state == 2) c.rotate(sin(t * 16f) * 8f)
-            // 6 articulated 2-jointed walking legs with alternating wave gait
-            val walking = cr.state == 0 || cr.state == 2
-            val rate = if (cr.state == 2) t * 22f else cr.phase * 1.6f
-            p.style = Paint.Style.STROKE; p.color = cr.color; p.strokeWidth = 2.1f * s; p.strokeCap = Paint.Cap.ROUND
-            for (side in floatArrayOf(-1f, 1f)) {
-                for (li in 0..2) {
-                    val sw = if (walking) sin(rate + li * 1.4f + (if (side < 0f) 0.8f else 0f)) * (if (cr.state == 2) 0.45f else 0.28f) else 0f
-                    val bx = side * (7.5f - li * 0.8f) * s
-                    val by = (-5.5f + li * 2f) * s
-                    val kx = bx + side * (5.5f + li * 0.5f) * s
-                    val ky = by - (2.8f - li * 0.5f) * s + sw * 4f * s
-                    val fx = kx + side * 4.2f * s
-                    val fy = by + (6.5f + li * 0.8f) * s + sw * 5f * s
-                    c.drawLine(bx, by, kx, ky, p)
-                    c.drawLine(kx, ky, fx, fy, p)
-                }
-            }
-            // Hinged cheliped arms + opening/closing articulated pincers
-            val snapOpen = 0.25f + abs(sin(t * 12f)) * cr.clawSnap * 0.72f
-            for (side in floatArrayOf(-1f, 1f)) {
-                val elbowX = side * 12.5f * s; val elbowY = -8.5f * s
-                val wristX = side * 13.5f * s; val wristY = -14.5f * s
-                p.style = Paint.Style.STROKE; p.color = cr.color; p.strokeWidth = 3f * s
-                c.drawLine(side * 7f * s, -7f * s, elbowX, elbowY, p)
-                c.drawLine(elbowX, elbowY, wristX, wristY, p)
-                p.style = Paint.Style.FILL
-                c.save()
-                c.translate(wristX, wristY)
-                c.scale(side, 1f)
-                p.color = cr.accent
-                rect.set(-4.4f * s, -4.4f * s, 4.4f * s, 4.4f * s)
-                c.drawArc(rect, 12f, 185f, true, p)
-                c.save()
-                c.rotate(-snapOpen * 57.29578f)
-                c.drawArc(rect, 180f, 180f, true, p)
-                c.restore()
-                c.restore()
-            }
-            // Carapace with highlight
-            p.color = cr.color
-            rect.set(-11.8f * s, -15f * s, 11.8f * s, 0.6f * s)
-            c.drawOval(rect, p)
-            p.color = Color.argb(56, 255, 255, 255)
-            rect.set(-8.2f * s, -13f * s, 4.2f * s, -8f * s)
-            c.drawOval(rect, p)
-            // Independent swaying eyestalks with glossy eyes
-            val eyeSway = sin(t * 3.5f + cr.phase) * 0.14f
-            for (side in floatArrayOf(-1f, 1f)) {
-                c.save()
-                c.translate(side * 4f * s, -12f * s)
-                c.rotate((side * 0.15f + eyeSway) * 57.29578f)
-                p.style = Paint.Style.STROKE; p.color = cr.color; p.strokeWidth = 2f * s
-                c.drawLine(0f, 0f, 0f, -4.8f * s, p)
-                p.style = Paint.Style.FILL
-                p.color = Color.rgb(15, 23, 42); c.drawCircle(0f, -5.2f * s, 1.9f * s, p)
-                p.color = Color.WHITE; c.drawCircle(-0.5f * s, -5.8f * s, 0.55f * s, p)
-                c.restore()
-            }
+            c.translate(cr.x, cy - bob)
+            c.rotate(scuttle * 0.45f * 57.29578f)
+            SpriteRig.drawCrab(
+                c, bmp, pBg, srcRect, dstRect,
+                -w * 0.5f, -h * 0.90f, w, h,
+                if (cr.state == 2) t * 22f else cr.phase * 2.2f,
+                walking, cr.clawSnap, t, cr.phase
+            )
             c.restore()
         }
     }
 
     private fun drawSeagulls(c: Canvas) {
-        val mantle = if (nightF > 0.5f) Color.rgb(148, 163, 184) else Color.rgb(100, 116, 139)
-        val white = if (nightF > 0.5f) Color.rgb(226, 232, 240) else Color.WHITE
-        p.style = Paint.Style.FILL
         for (g in gulls) {
-            val s = 1.05f * d * g.scale
+            val flap = sin(g.wingPhase)
+            val bmp = (if (flap >= 0f) smGullUpBmp else smGullDownBmp) ?: continue
+            if (bmp.isRecycled || bmp.width <= 0 || bmp.height <= 0) continue
+            val s = 1.15f * d * g.scale
             val dir = if (g.vx >= 0f) 1f else -1f
-            val p1 = sin(g.wingPhase)
-            val p2 = sin(g.wingPhase - 0.85f)
-            val wristY = -p1 * 10f * s
-            val tipY = wristY - p2 * 10.5f * s
+            val w = (if (flap >= 0f) 48f else 54f) * s
+            val h = w * (bmp.height.toFloat() / bmp.width.toFloat())
+            val bobY = flap * 2.8f * s
 
             c.save()
-            c.translate(g.x, g.y)
+            c.translate(g.x, g.y + bobY)
             c.scale(dir, 1f)
-            // Far wing
-            p.color = mantle
-            path.reset(); path.moveTo(0f, -1f * s); path.lineTo(-4f * s, wristY * 0.8f - 2f * s); path.lineTo(-12f * s, tipY * 0.72f - 1f * s); path.lineTo(-7f * s, 0f); path.close()
-            c.drawPath(path, p)
-            // Fanned white tail, body & head
-            p.color = white
-            path.reset(); path.moveTo(-6f * s, 0f); path.lineTo(-13f * s, -2.5f * s); path.lineTo(-13f * s, 2.5f * s); path.close()
-            c.drawPath(path, p)
-            rect.set(-7.8f * s, -3.1f * s, 7.8f * s, 3.1f * s)
-            c.drawOval(rect, p)
-            c.drawCircle(7.5f * s, -1.5f * s, 2.6f * s, p)
-            // Yellow-orange beak
-            p.color = Color.rgb(245, 158, 11)
-            path.reset(); path.moveTo(9.8f * s, -2.2f * s); path.lineTo(14f * s, -1f * s); path.lineTo(9.8f * s, -0.3f * s); path.close()
-            c.drawPath(path, p)
-            // Iconic bent-wrist 2-segment gull wing with black wingtips
-            p.color = mantle
-            path.reset(); path.moveTo(2.5f * s, -0.5f * s); path.lineTo(-2f * s, wristY - 2.5f * s); path.lineTo(-7f * s, wristY * 0.65f + 1.5f * s); path.lineTo(-4.5f * s, 1.8f * s); path.close()
-            c.drawPath(path, p)
-            p.color = Color.rgb(30, 41, 59)
-            path.reset(); path.moveTo(-2f * s, wristY - 2.5f * s); path.lineTo(-12.5f * s, tipY - 1.5f * s); path.lineTo(-15.5f * s, tipY + 1.8f * s); path.lineTo(-7f * s, wristY * 0.65f + 1.5f * s); path.close()
-            c.drawPath(path, p)
+            c.rotate(flap * 0.05f * 57.29578f)
+            SpriteRig.drawSeagull(c, bmp, pBg, srcRect, dstRect, -w * 0.5f, -h * 0.5f, w, h, flap, flap >= 0f)
             c.restore()
         }
     }

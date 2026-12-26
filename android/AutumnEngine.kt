@@ -17,6 +17,28 @@ class AutumnEngine {
     private var d = 1f
     private var t = 0f
     private var bgBmp: Bitmap? = null
+    private var auFoxBmp: Bitmap? = null
+    private var auSquirrelBmp: Bitmap? = null
+    private var auHedgehogBmp: Bitmap? = null
+    private var auGooseBmp: Bitmap? = null
+    private var auWalkerWomanBmp: Bitmap? = null
+    private var auWalkerManBmp: Bitmap? = null
+    private var auZombieBmp: Bitmap? = null
+    private var auBatBmp: Bitmap? = null
+
+    fun setAutumnSprites(
+        foxBmp: Bitmap?, squirrel: Bitmap?, hedgehog: Bitmap?, goose: Bitmap?,
+        walkerWoman: Bitmap?, walkerMan: Bitmap?, zombie: Bitmap?, bat: Bitmap?
+    ) {
+        auFoxBmp = foxBmp
+        auSquirrelBmp = squirrel
+        auHedgehogBmp = hedgehog
+        auGooseBmp = goose
+        auWalkerWomanBmp = walkerWoman
+        auWalkerManBmp = walkerMan
+        auZombieBmp = zombie
+        auBatBmp = bat
+    }
     private var dimAlpha = 0.3f
     private var batterySaver = false
 
@@ -1800,948 +1822,196 @@ class AutumnEngine {
     }
 
     private fun drawFox(c: Canvas) {
+        val bmp = auFoxBmp ?: return
+        if (bmp.width <= 0 || bmp.height <= 0) return
         val f = fox
-        val s = d * 1.18f
-        // Fox strictly walks/trots on the ground (never jumps!)
-        val fy = f.groundY
-        val air = false
+        val s = d * 1.15f
         val moving = f.pauseTimer <= 0f
         val ph = f.phase * 1.35f
-        val shS = 1f
+        val fw = 78f * s
+        val fh = fw * (bmp.height.toFloat() / bmp.width.toFloat())
+        val bob = if (moving) abs(sin(ph)) * 2.8f * s else sin(t * 2.1f) * 0.6f * s
+        val tilt = if (moving) sin(ph) * 0.048f else 0f
+        val sqY = if (moving) 1f + sin(ph * 2f) * 0.025f else 1f + sin(t * 2.1f) * 0.015f
 
-        // Dynamic ground shadow
         p.style = Paint.Style.FILL
-        p.color = Color.argb((62f * shS).toInt(), 0, 0, 0)
-        rect.set(f.x - 21f * s * shS, f.groundY + 2f * s - 4.2f * s * shS, f.x + 21f * s * shS, f.groundY + 2f * s + 4.2f * s * shS)
+        p.color = Color.argb(56, 0, 0, 0)
+        rect.set(f.x - fw * 0.34f, f.groundY + 2f * s - 4.0f * s, f.x + fw * 0.34f, f.groundY + 2f * s + 4.0f * s)
         c.drawOval(rect, p)
-
-        val bodyTilt = if (air) (f.hopVy / (420f * d)).coerceIn(-0.45f, 0.45f) else if (moving) sin(ph) * 0.05f else 0f
-        val bob = if (air) 0f else if (moving) abs(sin(ph)) * 2.4f * s else sin(t * 2.2f) * 0.5f * s
-        val spineFlex = if (air) -0.15f else if (moving) sin(ph + 0.5f) * 0.08f else 0f
-
-        fun swingA1(pOff: Float, isFront: Boolean): Float {
-            if (air) return if (isFront) 0.65f else -0.75f
-            if (!moving) return if (isFront) 0.06f else -0.14f
-            val sp = sin(ph + pOff)
-            return if (isFront) sp * 0.52f else sp * 0.56f - 0.18f
-        }
-        fun swingA2(pOff: Float, isFront: Boolean): Float {
-            if (air) return if (isFront) -0.55f else 0.45f
-            if (!moving) return if (isFront) -0.08f else 0.2f
-            val lift = max(0f, cos(ph + pOff))
-            return if (isFront) -0.12f - lift * 0.65f else 0.24f + lift * 0.55f
-        }
 
         c.save()
-        c.translate(f.x, fy - 14.5f * s - bob)
-        c.scale(f.dir, 1f)
-        c.rotate(bodyTilt * 57.29578f)
-
-        // 1. Far legs
-        drawLimb2(c, -10f * s, 1f * s, swingA1(0.2f, false), 8.2f * s, swingA2(0.2f, false), 8f * s, 4.4f * s, 2.8f * s, Color.rgb(159, 60, 20), Color.rgb(38, 23, 20), Color.rgb(30, 20, 18), 2.2f * s)
-        drawLimb2(c, 9f * s, 1.5f * s, swingA1(PI.toFloat(), true), 7.6f * s, swingA2(PI.toFloat(), true), 7.6f * s, 3.8f * s, 2.6f * s, Color.rgb(168, 66, 23), Color.rgb(38, 23, 20), Color.rgb(30, 20, 18), 2.1f * s)
-
-        // 2. Multi-segment bushy flowing tail
-        val tailBase = -0.35f + (if (air) 0.22f else sin(t * 3.1f + ph * 0.4f) * 0.18f)
-        c.save()
-        c.translate(-13.5f * s, -1.5f * s)
-        c.rotate(tailBase * 57.29578f)
-        p.color = Color.rgb(200, 78, 27)
-        rect.set(-14.5f * s, -4.5f * s, 1.5f * s, 4.5f * s)
-        c.drawOval(rect, p)
-        c.translate(-11f * s, 0f)
-        c.rotate(sin(t * 3.1f + ph * 0.4f - 0.8f) * 0.26f * 57.29578f)
-        p.color = Color.rgb(220, 95, 37)
-        rect.set(-13f * s, -5f * s, 2f * s, 5f * s)
-        c.drawOval(rect, p)
-        p.color = Color.rgb(255, 246, 236)
-        path.reset()
-        path.moveTo(-9f * s, -3.8f * s)
-        path.quadTo(-18f * s, 0f, -9f * s, 3.8f * s)
-        path.quadTo(-6.5f * s, 0f, -9f * s, -3.8f * s)
-        c.drawPath(path, p)
-        c.restore()
-
-        // 3. Curved spine torso + highlight + cream belly & ruff
-        p.color = Color.rgb(224, 100, 36)
-        path.reset()
-        path.moveTo(-14f * s, -1f * s)
-        path.quadTo(-2f * s, (-9.2f - spineFlex * 8f) * s, 12f * s, -4.5f * s)
-        path.quadTo(16.5f * s, 0.5f * s, 11f * s, 5.2f * s)
-        path.quadTo(-2f * s, (4.8f - spineFlex * 5f) * s, -13.5f * s, 4f * s)
-        path.close()
-        c.drawPath(path, p)
-        p.color = Color.rgb(242, 139, 60)
-        rect.set(-10f * s, -6.4f * s, 10f * s, -2f * s)
-        c.drawOval(rect, p)
-        p.color = Color.rgb(255, 242, 226)
-        rect.set(-5.5f * s, 1.4f * s, 12.5f * s, 5.8f * s)
-        c.drawOval(rect, p)
-        c.save()
-        c.translate(12f * s, 0.5f * s)
-        c.rotate(20f)
-        rect.set(-4.2f * s, -4.5f * s, 4.2f * s, 4.5f * s)
-        c.drawOval(rect, p)
-        c.restore()
-
-        // 4. Near legs
-        drawLimb2(c, -9.5f * s, 1.5f * s, swingA1(PI.toFloat() + 0.2f, false), 8.2f * s, swingA2(PI.toFloat() + 0.2f, false), 8f * s, 4.8f * s, 2.9f * s, Color.rgb(217, 93, 36), Color.rgb(51, 32, 28), Color.rgb(26, 18, 16), 2.4f * s)
-        drawLimb2(c, 8.5f * s, 2f * s, swingA1(0f, true), 7.6f * s, swingA2(0f, true), 7.6f * s, 4.1f * s, 2.7f * s, Color.rgb(231, 111, 46), Color.rgb(51, 32, 28), Color.rgb(26, 18, 16), 2.3f * s)
-
-        // 5. Articulated neck + head + twitching dual ears
-        val headPitch = if (air) -0.22f else if (f.pauseTimer > 0f) sin(t * 1.4f) * 0.14f else sin(ph) * 0.06f
-        c.save()
-        c.translate(11f * s, -3f * s)
-        c.rotate(headPitch * 57.29578f)
-        p.color = Color.rgb(224, 100, 36)
-        path.reset()
-        path.moveTo(-4f * s, 2f * s); path.lineTo(1f * s, -9f * s); path.lineTo(6.5f * s, -7f * s); path.lineTo(3.5f * s, 4f * s); path.close()
-        c.drawPath(path, p)
-        c.translate(4f * s, -9f * s)
-        val earTwitch = if (sin(t * 5.2f) > 0.92f) 0.22f else 0f
-        // Far ear
-        c.save()
-        c.translate(-1f * s, -4.5f * s)
-        c.rotate((-0.2f + earTwitch * 0.5f) * 57.29578f)
-        p.color = Color.rgb(184, 69, 24)
-        path.reset(); path.moveTo(-2.8f * s, 1f * s); path.lineTo(0f, -8.5f * s); path.lineTo(3.2f * s, 1f * s); path.close()
-        c.drawPath(path, p)
-        c.restore()
-        // Cranium & cheeks
-        p.color = Color.rgb(231, 111, 46)
-        rect.set(-7.2f * s, -5.8f * s, 7.2f * s, 5.8f * s)
-        c.drawOval(rect, p)
-        p.color = Color.rgb(255, 244, 230)
-        rect.set(-3.7f * s, 0f, 6.7f * s, 5.6f * s)
-        c.drawOval(rect, p)
-        // Tapered muzzle
-        p.color = Color.rgb(231, 111, 46)
-        path.reset(); path.moveTo(4.5f * s, -2.5f * s); path.lineTo(14.5f * s, 0.5f * s); path.lineTo(5f * s, 2.4f * s); path.close()
-        c.drawPath(path, p)
-        p.color = Color.rgb(255, 244, 230)
-        path.reset(); path.moveTo(4.5f * s, 0.6f * s); path.lineTo(14f * s, 1.2f * s); path.lineTo(5f * s, 3.6f * s); path.close()
-        c.drawPath(path, p)
-        // Nose
-        p.color = Color.rgb(24, 20, 18)
-        rect.set(12.5f * s, -0.5f * s, 15.9f * s, 2.1f * s)
-        c.drawOval(rect, p)
-        // Near ear with cream inner & dark tip
-        c.save()
-        c.translate(-2.2f * s, -4.5f * s)
-        c.rotate((-0.14f - earTwitch) * 57.29578f)
-        p.color = Color.rgb(231, 111, 46)
-        path.reset(); path.moveTo(-3.2f * s, 1.2f * s); path.lineTo(-0.5f * s, -9.8f * s); path.lineTo(3.4f * s, 1.2f * s); path.close()
-        c.drawPath(path, p)
-        p.color = Color.rgb(255, 241, 224)
-        path.reset(); path.moveTo(-1.4f * s, 0.2f * s); path.lineTo(-0.2f * s, -6.2f * s); path.lineTo(1.6f * s, 0.2f * s); path.close()
-        c.drawPath(path, p)
-        p.color = Color.rgb(42, 29, 25)
-        path.reset(); path.moveTo(-1.3f * s, -6.8f * s); path.lineTo(-0.5f * s, -9.8f * s); path.lineTo(0.8f * s, -6.8f * s); path.close()
-        c.drawPath(path, p)
-        c.restore()
-        // Blinking amber eye
-        if (sin(t * 0.9f + 1.1f) > 0.96f) {
-            p.style = Paint.Style.STROKE; p.color = Color.rgb(30, 27, 24); p.strokeWidth = 1.2f * s
-            c.drawLine(2.4f * s, -1.6f * s, 5.2f * s, -1.4f * s, p)
-            p.style = Paint.Style.FILL
-        } else {
-            p.color = Color.rgb(245, 158, 11); c.drawCircle(3.8f * s, -1.5f * s, 1.55f * s, p)
-            p.color = Color.rgb(17, 16, 14); c.drawCircle(4f * s, -1.5f * s, 0.95f * s, p)
-            p.color = Color.WHITE; c.drawCircle(3.5f * s, -2f * s, 0.42f * s, p)
-        }
-        c.restore()
+        c.translate(f.x, f.groundY - bob)
+        c.scale(f.dir, sqY)
+        c.rotate(tilt * 0.45f * 57.29578f)
+        SpriteRig.drawFox(c, bmp, pBg, srcRect, dstRect, -fw * 0.5f, -fh * 0.94f, fw, fh, ph, moving, t)
         c.restore()
     }
 
     private fun drawSquirrels(c: Canvas) {
+        val bmp = auSquirrelBmp ?: return
+        if (bmp.width <= 0 || bmp.height <= 0) return
         p.style = Paint.Style.FILL
         for (sq in squirrels) {
-            val s = sq.size * d * 1.12f
+            val s = sq.size * d * 1.15f
             val air = sq.hopY > 1f * d
+            val sw = 40f * s
+            val sh = sw * (bmp.height.toFloat() / bmp.width.toFloat())
             val shS = (1f - sq.hopY / (140f * d)).coerceIn(0.35f, 1f)
+            val pitch = if (air) (sq.hopVy / (380f * d)).coerceIn(-0.35f, 0.32f) else sin(sq.phase * 1.1f) * 0.03f
+            val breath = if (air) 0f else sin(t * 3.1f + sq.phase) * 0.028f
+
             p.color = Color.argb((56f * shS).toInt(), 0, 0, 0)
-            rect.set(sq.x - 12f * s * shS, sq.groundY + 2f * s - 3.2f * s * shS, sq.x + 12f * s * shS, sq.groundY + 2f * s + 3.2f * s * shS)
+            rect.set(sq.x - sw * 0.32f * shS, sq.groundY + 2f * s - 3.2f * s * shS, sq.x + sw * 0.32f * shS, sq.groundY + 2f * s + 3.2f * s * shS)
             c.drawOval(rect, p)
 
             c.save()
             c.translate(sq.x, sq.groundY - sq.hopY)
-            c.scale(sq.dir, 1f)
-            val pitch = if (air) (sq.hopVy / (380f * d)).coerceIn(-0.5f, 0.42f) else 0f
-            c.rotate(pitch * 57.29578f)
-
-            // 3-segment S-curved fluffy tail
-            val sway1 = sin(sq.phase * 0.9f) * 0.14f + (if (air) 0.25f else 0f)
-            c.save()
-            c.translate(-5.5f * s, -6f * s)
-            c.rotate((-0.45f + sway1) * 57.29578f)
-            p.color = Color.rgb(160, 74, 12)
-            rect.set(-7.6f * s, -10.2f * s, 1.6f * s, 2.2f * s)
-            c.drawOval(rect, p)
-            c.translate(-4.5f * s, -8.5f * s)
-            c.rotate((0.28f + sway1 * 0.8f) * 57.29578f)
-            p.color = Color.rgb(180, 83, 9)
-            rect.set(-7.3f * s, -12.8f * s, 4.3f * s, 2.8f * s)
-            c.drawOval(rect, p)
-            c.translate(-1f * s, -9.5f * s)
-            c.rotate((0.5f + sway1 * 0.9f) * 57.29578f)
-            p.color = Color.rgb(201, 104, 26)
-            rect.set(-4.2f * s, -8.2f * s, 8.2f * s, 2.2f * s)
-            c.drawOval(rect, p)
-            p.color = Color.rgb(224, 136, 60)
-            rect.set(0f, -6.4f * s, 7f * s, -1.6f * s)
-            c.drawOval(rect, p)
-            c.restore()
-
-            // Articulated hind haunch + foot
-            val kick = if (air) 0.55f else 0f
-            c.save()
-            c.translate(-3.5f * s, -6.2f * s)
-            c.rotate((-0.3f + kick) * 57.29578f)
-            p.color = Color.rgb(168, 78, 18)
-            rect.set(-5.6f * s, -4.5f * s, 5.6f * s, 4.5f * s)
-            c.drawOval(rect, p)
-            c.restore()
-            drawLimb2(c, -2f * s, -4f * s, 0.6f + kick * 0.8f, 3.5f * s, -0.8f, 4.2f * s, 2.8f * s, 1.8f * s, Color.rgb(154, 68, 14), Color.rgb(124, 53, 10), Color.rgb(110, 46, 8), 1.6f * s)
-
-            // Curved torso + cream belly
-            c.save()
-            c.translate(0.5f * s, -9f * s)
-            c.rotate(-21.8f)
-            p.color = Color.rgb(194, 97, 26)
-            rect.set(-7.8f * s, -5.6f * s, 7.8f * s, 5.6f * s)
-            c.drawOval(rect, p)
-            p.color = Color.rgb(245, 223, 198)
-            rect.set(-1.5f * s, -2.4f * s, 6.9f * s, 4.8f * s)
-            c.drawOval(rect, p)
-            c.restore()
-
-            // Forepaw holding acorn when grounded
-            val pawSwing = if (air) 0.9f else sin(sq.phase * 1.6f) * 0.14f
-            drawLimb2(c, 5.2f * s, -10.5f * s, 0.55f - pawSwing * 0.5f, 3.8f * s, -0.9f, 3.2f * s, 2.1f * s, 1.5f * s, Color.rgb(180, 83, 9), Color.rgb(140, 63, 14), Color.rgb(110, 46, 8), 1.2f * s)
-            if (!air) {
-                p.color = Color.rgb(176, 112, 50)
-                c.drawCircle(8.6f * s, -11.2f * s, 2.1f * s, p)
-                p.color = Color.rgb(92, 58, 22)
-                rect.set(6.3f * s, -14.5f * s, 10.9f * s, -9.9f * s)
-                c.drawArc(rect, 180f, 180f, true, p)
-            }
-
-            // Head, tufted ears, whiskers, blinking eye
-            val hBob = if (air) -0.15f else sin(sq.phase * 1.2f) * 0.08f
-            c.save()
-            c.translate(5.5f * s, -15.5f * s)
-            c.rotate(hBob * 57.29578f)
-            p.color = Color.rgb(194, 97, 26)
-            rect.set(-4.8f * s, -4.8f * s, 6.4f * s, 4.8f * s)
-            c.drawOval(rect, p)
-            for (eo in floatArrayOf(-2.4f, 0.6f)) {
-                p.color = if (eo < 0f) Color.rgb(154, 68, 14) else Color.rgb(194, 97, 26)
-                path.reset(); path.moveTo((eo - 1.5f) * s, -3.5f * s); path.lineTo(eo * s, -9.2f * s); path.lineTo((eo + 2f) * s, -3.2f * s); path.close()
-                c.drawPath(path, p)
-                p.color = Color.rgb(124, 45, 18)
-                path.reset(); path.moveTo((eo - 0.5f) * s, -8.8f * s); path.lineTo(eo * s, -11.2f * s); path.lineTo((eo + 0.8f) * s, -8.5f * s); path.close()
-                c.drawPath(path, p)
-            }
-            p.color = Color.rgb(245, 223, 198)
-            rect.set(2.2f * s, -1.1f * s, 7.4f * s, 3.1f * s)
-            c.drawOval(rect, p)
-            p.style = Paint.Style.STROKE; p.color = Color.argb(178, 255, 245, 235); p.strokeWidth = 0.7f * s
-            c.drawLine(5.8f * s, 0.8f * s, 9.5f * s, 0.2f * s, p)
-            c.drawLine(5.8f * s, 1.4f * s, 9.2f * s, 2.2f * s, p)
-            p.style = Paint.Style.FILL
-            p.color = Color.rgb(43, 27, 20); c.drawCircle(7.1f * s, 0.4f * s, 1.05f * s, p)
-            if (sin(t * 1.1f + sq.phase * 0.2f) > 0.96f) {
-                p.style = Paint.Style.STROKE; p.color = Color.rgb(30, 27, 24); p.strokeWidth = 1.1f * s
-                c.drawLine(2f * s, -1.2f * s, 4f * s, -1.2f * s, p)
-                p.style = Paint.Style.FILL
-            } else {
-                p.color = Color.rgb(20, 16, 14); c.drawCircle(3.1f * s, -1.2f * s, 1.4f * s, p)
-                p.color = Color.WHITE; c.drawCircle(2.7f * s, -1.7f * s, 0.45f * s, p)
-            }
-            c.restore()
+            c.scale(sq.dir * (if (air) 1.04f else 1f), if (air) 0.96f else 1f)
+            c.rotate(pitch * 0.7f * 57.29578f)
+            SpriteRig.drawSquirrel(c, bmp, pBg, srcRect, dstRect, -sw * 0.5f, -sh * 0.94f, sw, sh, sq.phase, air || abs(sq.vx) > 2f * d, t)
             c.restore()
         }
     }
 
     private fun drawHedgehogs(c: Canvas) {
+        val bmp = auHedgehogBmp ?: return
+        if (bmp.width <= 0 || bmp.height <= 0) return
         p.style = Paint.Style.FILL
         for (hh in hedgehogs) {
-            val s = hh.size * d * 1.12f
+            val s = hh.size * d * 1.15f
             val hy = hh.groundY - hh.jumpY
             val dragged = hh.state == 2
             val walking = hh.state == 0 && hh.jumpY <= 1f * d
+            val hw = 42f * s
+            val hhH = hw * (bmp.height.toFloat() / bmp.width.toFloat())
             val shS = (1f - hh.jumpY / (200f * d)).coerceIn(0.35f, 1f)
-            p.color = Color.argb((62f * shS).toInt(), 0, 0, 0)
-            rect.set(hh.x - 14f * s * shS, hh.groundY + 3f * s - 4f * s * shS, hh.x + 14f * s * shS, hh.groundY + 3f * s + 4f * s * shS)
+            val bob = if (walking) abs(sin(hh.phase * 1.9f)) * 1.6f * s else 0f
+            val tilt = if (dragged) (hh.vx / (550f * d)).coerceIn(-0.32f, 0.32f) + sin(t * 14f) * 0.08f
+                       else if (walking) sin(hh.phase * 1.9f) * 0.04f else 0f
+
+            p.color = Color.argb((59f * shS).toInt(), 0, 0, 0)
+            rect.set(hh.x - hw * 0.36f * shS, hh.groundY + 2.5f * s - 3.6f * s * shS, hh.x + hw * 0.36f * shS, hh.groundY + 2.5f * s + 3.6f * s * shS)
             c.drawOval(rect, p)
 
             c.save()
-            c.translate(hh.x, hy)
+            c.translate(hh.x, hy - bob)
             c.scale(hh.dir, 1f)
-            if (dragged) {
-                c.rotate(((hh.vx / (550f * d)).coerceIn(-0.35f, 0.35f) + sin(t * 14f) * 0.05f) * 57.29578f)
-            } else if (walking) {
-                c.translate(0f, -abs(sin(hh.phase * 1.8f)) * 0.9f * s)
-            }
-
-            // 4 articulated scurrying legs
-            val legRate = if (dragged) t * 22f else hh.phase * 2.1f
-            for (li in 0..3) {
-                val lx = (-7f + li * 4.5f) * s
-                val sw = if (walking || dragged) sin(legRate + li * PI.toFloat() * 0.5f) * (if (dragged) 0.55f else 0.4f) else 0f
-                drawLimb2(c, lx, -3.5f * s, sw, 2.6f * s, if (dragged) 0.4f else 0.1f, 2.2f * s, 2.1f * s, 1.5f * s, Color.rgb(154, 123, 104), Color.rgb(107, 78, 61), Color.rgb(62, 39, 35), 1.2f * s)
-            }
-
-            // 13 radial bristling quills with cream-tan tips
-            val bristle = if (dragged) 1.22f else 1f
-            val quillCount = 13
-            for (i in 0 until quillCount) {
-                val ang = PI.toFloat() + 0.12f + (i.toFloat() / (quillCount - 1)) * (PI.toFloat() - 0.55f)
-                val bx = -2f * s + cos(ang) * 9.5f * s
-                val by = -6.5f * s + sin(ang) * 7.8f * s
-                val tx = -2f * s + cos(ang) * (15.5f * bristle + (i % 2) * 2.2f) * s
-                val ty = -6.5f * s + sin(ang) * (13.8f * bristle + (i % 2) * 2f) * s
-                val px = -sin(ang) * 2.1f * s
-                val py = cos(ang) * 2.1f * s
-                p.color = if (i % 2 == 0) Color.rgb(59, 37, 30) else Color.rgb(90, 58, 46)
-                path.reset(); path.moveTo(bx - px, by - py); path.lineTo(tx, ty); path.lineTo(bx + px, by + py); path.close()
-                c.drawPath(path, p)
-                p.color = Color.rgb(217, 194, 173)
-                c.drawCircle(tx * 0.96f + bx * 0.04f, ty * 0.96f + by * 0.04f, 0.75f * s, p)
-            }
-
-            // Mantle, cream belly & tapering snout
-            p.color = Color.rgb(78, 52, 42)
-            rect.set(-13.5f * s, -15.4f * s, 8.5f * s, 1f * s)
-            c.drawOval(rect, p)
-            p.color = Color.rgb(230, 203, 181)
-            rect.set(-2.8f * s, -10.5f * s, 12.4f * s, -0.7f * s)
-            c.drawOval(rect, p)
-            path.reset()
-            path.moveTo(7f * s, -8.5f * s)
-            path.quadTo(15f * s, -6.5f * s, 14.5f * s, -4.8f * s)
-            path.quadTo(11f * s, -3f * s, 6f * s, -3.5f * s)
-            path.close()
-            c.drawPath(path, p)
-            // Ear & whiskers
-            p.color = Color.rgb(201, 162, 135); c.drawCircle(3.5f * s, -10.5f * s, 2.2f * s, p)
-            p.color = Color.rgb(158, 116, 90); c.drawCircle(3.6f * s, -10.5f * s, 1.1f * s, p)
-            p.style = Paint.Style.STROKE; p.color = Color.argb(166, 255, 248, 240); p.strokeWidth = 0.65f * s
-            c.drawLine(12f * s, -5.2f * s, 16.2f * s, -6.2f * s, p)
-            c.drawLine(12f * s, -4.6f * s, 15.8f * s, -3.4f * s, p)
-            p.style = Paint.Style.FILL
-            // Wet twitching nose + blinking eye
-            val sniff = sin(t * 8f + hh.phase) * 0.3f * s
-            p.color = Color.rgb(28, 20, 18); c.drawCircle(14.5f * s, -5.2f * s + sniff, 1.55f * s, p)
-            if (sin(t * 0.8f + hh.phase * 0.3f) > 0.96f) {
-                p.style = Paint.Style.STROKE; p.color = Color.rgb(28, 20, 18); p.strokeWidth = 1.1f * s
-                c.drawLine(7.4f * s, -7.8f * s, 9.8f * s, -7.8f * s, p)
-                p.style = Paint.Style.FILL
-            } else {
-                p.color = Color.rgb(20, 16, 14); c.drawCircle(8.6f * s, -7.8f * s, 1.35f * s, p)
-                p.color = Color.WHITE; c.drawCircle(8.2f * s, -8.3f * s, 0.45f * s, p)
-            }
+            c.rotate((if (dragged) tilt else tilt * 0.45f) * 57.29578f)
+            SpriteRig.drawHedgehog(c, bmp, pBg, srcRect, dstRect, -hw * 0.5f, -hhH * 0.93f, hw, hhH, hh.phase * 2.2f, walking, t, hh.phase)
             c.restore()
         }
     }
 
     private fun drawWalkers(c: Canvas) {
-        for (wk in walkers) {
-            val s = wk.size * d * 1.06f
+        p.style = Paint.Style.FILL
+        for (idx in walkers.indices) {
+            val wk = walkers[idx]
+            val useMan = (idx % 2) == 1
+            val bmp = if (useMan) auWalkerManBmp else auWalkerWomanBmp
+            if (bmp == null || bmp.width <= 0 || bmp.height <= 0) continue
+            val s = wk.size * d * 1.12f
             val wy = wk.groundY - wk.jumpY
             val walking = wk.pauseTimer <= 0f && abs(wk.targetX - wk.x) > 10f * d && wk.jumpY <= 1f * d
             val ph = wk.phase * 1.3f
-            val bob = if (walking) abs(sin(ph)) * 2.4f * s else sin(t * 2f + wk.phase) * 0.5f * s
-            val lean = if (walking) 0.08f else if (wk.mode == 0) 0.14f else 0f
+            val wkScared = wk.scaredTimer > 0f
+            val bob = if (walking) abs(sin(ph)) * 3.0f * s else sin(t * 1.9f + idx) * 0.8f * s
+            val swayRot = if (wkScared) sin(t * 18f + wk.phase) * 0.08f
+                          else if (walking) sin(ph) * 0.055f else sin(t * 1.6f + idx) * 0.02f
+            val wh = (if (useMan) 78f else 75f) * s
+            val ww = wh * (bmp.width.toFloat() / bmp.height.toFloat())
             val shS = (1f - wk.jumpY / (160f * d)).coerceIn(0.35f, 1f)
 
-            p.style = Paint.Style.FILL
             p.color = Color.argb((56f * shS).toInt(), 0, 0, 0)
-            rect.set(wk.x - 12.5f * s * shS, wk.groundY + 2f * s - 3.4f * s * shS, wk.x + 12.5f * s * shS, wk.groundY + 2f * s + 3.4f * s * shS)
+            rect.set(wk.x - 15f * s * shS, wk.groundY + 2f * s - 3.6f * s * shS, wk.x + 15f * s * shS, wk.groundY + 2f * s + 3.6f * s * shS)
             c.drawOval(rect, p)
 
             c.save()
-            c.translate(wk.x, wy)
+            c.translate(wk.x, wy - bob)
             c.scale(wk.dir, 1f)
-
-            // 2-segment legs & boots stride cycle
-            val legA = if (walking) sin(ph) * 0.52f else 0.06f
-            val bend1 = if (walking) max(0f, -cos(ph)) * 0.58f else 0.08f
-            val bend2 = if (walking) max(0f, cos(ph)) * 0.58f else 0.08f
-            drawLimb2(c, -2f * s, -15f * s - bob, -legA, 8.2f * s, -bend2, 8f * s, 5.2f * s, 4.2f * s, Color.rgb(45, 32, 26), Color.rgb(36, 25, 20), Color.rgb(74, 43, 29), 3.4f * s)
-            drawLimb2(c, 2f * s, -15f * s - bob, legA, 8.2f * s, -bend1, 8f * s, 5.6f * s, 4.5f * s, Color.rgb(63, 46, 38), Color.rgb(51, 36, 29), Color.rgb(93, 55, 36), 3.6f * s)
-
-            // Torso group with lean
-            c.save()
-            c.translate(0f, -15f * s - bob)
-            c.rotate(lean * 57.29578f)
-
-            // Back arm
-            val backArmA = if (wk.mode == 0) 0.5f + sin(t * 4f + wk.phase) * 0.25f else if (walking) legA * 0.72f else -0.1f
-            drawLimb2(c, -2f * s, -13f * s, backArmA, 7.2f * s, 0.45f, 6.2f * s, 4.2f * s, 3.6f * s, Color.rgb(87, 54, 32), wk.coat, Color.rgb(109, 76, 65), 2.4f * s)
-
-            // Soft draped multi-curve knit scarf hanging naturally down the back
-            val windNorm = (wind / (95f * d)).coerceIn(-1f, 1f)
-            val breathWave = sin(t * 4.4f + wk.phase)
-            val strideSway = if (walking) sin(ph) * 2.1f * s else 0f
-            val tipBillow = (-windNorm * 6.8f * s) + breathWave * 1.9f * s + strideSway - (if (walking) 3.2f * s else 0.8f * s)
-            val tipLift = min(4.2f * s, abs(windNorm) * 3.8f * s + max(0f, breathWave) * 0.9f * s)
-            val tipX = (-6.8f * s + tipBillow).coerceIn(-18f * s, -0.5f * s)
-            val tipY = -1.2f * s - tipLift
-
-            // Secondary shorter inner scarf tail
-            p.style = Paint.Style.FILL
-            p.color = withAlpha(wk.scarf, 0.82f)
-            path.reset()
-            path.moveTo(-5.8f * s, -14.2f * s)
-            path.quadTo(-8.2f * s + tipBillow * 0.35f, -9.2f * s, tipX * 0.62f - 2.6f * s, tipY - 3.6f * s)
-            path.lineTo(tipX * 0.62f + 0.6f * s, tipY - 3.1f * s)
-            path.quadTo(-4.4f * s + tipBillow * 0.28f, -9.4f * s, -2.8f * s, -14.2f * s)
-            path.close()
-            c.drawPath(path, p)
-
-            // Main draped cloth tail tapering downward smoothly
-            p.color = wk.scarf
-            path.reset()
-            path.moveTo(-6.2f * s, -14.4f * s)
-            path.cubicTo(
-                -9.4f * s + tipBillow * 0.32f, -10.8f * s,
-                tipX - 2.2f * s, -6.0f * s - tipLift * 0.4f,
-                tipX - 2.1f * s, tipY
-            )
-            path.lineTo(tipX + 2.6f * s, tipY - 0.8f * s)
-            path.cubicTo(
-                tipX + 2.2f * s, -6.2f * s - tipLift * 0.4f,
-                -4.0f * s + tipBillow * 0.22f, -10.4f * s,
-                -2.2f * s, -14.0f * s
-            )
-            path.close()
-            c.drawPath(path, p)
-
-            // Subtle knit fold shadow
-            p.style = Paint.Style.STROKE
-            p.color = Color.argb(56, 0, 0, 0)
-            p.strokeWidth = 1.05f * s
-            p.strokeCap = Paint.Cap.ROUND
-            path.reset()
-            path.moveTo(-4.6f * s, -13.5f * s)
-            path.quadTo(-6.2f * s + tipBillow * 0.28f, -8.8f * s, tipX + 0.2f * s, tipY - 0.5f * s)
-            c.drawPath(path, p)
-
-            // Soft knit fringe tassels dangling downward from tip
-            p.color = wk.scarf
-            p.strokeWidth = 1.15f * s
-            for (fi in -1..1) {
-                val fx = tipX + 0.25f * s + fi * 1.6f * s
-                val fy = tipY - fi * 0.25f * s
-                c.drawLine(fx, fy, fx + tipBillow * 0.08f + fi * 0.2f * s, fy + 2.9f * s, p)
-            }
-            p.style = Paint.Style.FILL
-
-            // Tailored flared coat with back-panel shading, lapel, waist belt & brass buckle
-            val coatShade = lerpColor(wk.coat, Color.rgb(20, 18, 24), 0.28f)
-            val bootShade = Color.rgb(52, 32, 22)
-            p.color = wk.coat
-            path.reset()
-            path.moveTo(-7.2f * s, -15f * s); path.lineTo(7.2f * s, -15f * s)
-            path.quadTo(9.0f * s, -5f * s, 9.8f * s, 2.8f * s)
-            path.quadTo(0f, 5.0f * s, -9.8f * s, 2.8f * s)
-            path.quadTo(-9.0f * s, -5f * s, -7.2f * s, -15f * s)
-            path.close()
-            c.drawPath(path, p)
-            p.color = coatShade
-            path.reset()
-            path.moveTo(-7.2f * s, -15f * s); path.lineTo(-1.8f * s, -15f * s)
-            path.lineTo(-2.6f * s, 4.0f * s); path.lineTo(-9.8f * s, 2.8f * s)
-            path.quadTo(-9.0f * s, -5f * s, -7.2f * s, -15f * s); path.close()
-            c.drawPath(path, p)
-            p.style = Paint.Style.STROKE; p.color = Color.argb(60, 0, 0, 0); p.strokeWidth = 1.15f * s
-            c.drawLine(3.2f * s, -13f * s, 3.6f * s, 2.8f * s, p)
-            // Tailored waist belt & buckle
-            p.style = Paint.Style.FILL
-            p.color = bootShade
-            c.drawRect(-8.3f * s, -5.6f * s, 8.3f * s, -3.6f * s, p)
-            p.color = Color.rgb(234, 179, 8)
-            rect.set(2.0f * s, -5.8f * s, 4.8f * s, -3.4f * s)
-            c.drawRoundRect(rect, 0.5f * s, 0.5f * s, p)
-            c.drawCircle(5.0f * s, -9.2f * s, 0.95f * s, p)
-            c.drawCircle(5.1f * s, -1.2f * s, 0.95f * s, p)
-
-            // Scarf collar
-            p.color = wk.scarf
-            rect.set(-7.8f * s, -17.5f * s, 7.8f * s, -12.3f * s)
-            c.drawRoundRect(rect, 2.6f * s, 2.6f * s, p)
-
-            // Neck with chin shadow
-            val skinCol = Color.rgb(248, 213, 184)
-            val skinShade = Color.rgb(220, 176, 144)
-            val hairCol = Color.rgb(74, 44, 29)
-            p.color = skinCol; c.drawRect(-2.4f * s, -21.2f * s, 2.4f * s, -16.5f * s, p)
-            p.color = skinShade
-            rect.set(-2.4f * s, -21.2f * s, 2.4f * s, -18.8f * s)
-            c.drawOval(rect, p)
-
-            // Sculpted profile head with subtle lookTilt
-            c.save()
-            c.translate(0.5f * s, -25.2f * s)
-            c.rotate(wk.lookTilt * 57.29578f)
-            // Back hair volume
-            p.color = hairCol
-            rect.set(-9.2f * s, -5.8f * s, 2.4f * s, 6.2f * s)
-            c.drawOval(rect, p)
-            // Face + subtle nose tip & jaw contour
-            p.color = skinCol
-            rect.set(-7.4f * s, -7.6f * s, 7.8f * s, 7.4f * s)
-            c.drawOval(rect, p)
-            path.reset()
-            path.moveTo(6.3f * s, -1.8f * s); path.lineTo(9.0f * s, 0.3f * s); path.lineTo(6.7f * s, 2.0f * s); path.close()
-            c.drawPath(path, p)
-            // Ear with inner shade
-            c.drawCircle(-1.6f * s, 0.4f * s, 2.0f * s, p)
-            p.color = skinShade
-            c.drawCircle(-1.6f * s, 0.4f * s, 0.9f * s, p)
-            val wkScared = wk.scaredTimer > 0f
-            p.color = Color.argb(105, 225, 112, 85)
-            rect.set(2.4f * s, 1.0f * s, 6.4f * s, 4.0f * s)
-            c.drawOval(rect, p)
-            if (wkScared) {
-                // Raised worried eyebrow, wide eye & open mouth
-                p.style = Paint.Style.STROKE; p.color = hairCol; p.strokeWidth = 1.15f * s; p.strokeCap = Paint.Cap.ROUND
-                c.drawLine(2.0f * s, -4.6f * s, 5.4f * s, -3.5f * s, p)
-                p.style = Paint.Style.FILL
-                p.color = Color.WHITE; c.drawCircle(4.0f * s, -1.0f * s, 2.2f * s, p)
-                p.color = Color.rgb(30, 27, 24); c.drawCircle(4.4f * s, -1.0f * s, 0.9f * s, p)
-                p.color = Color.rgb(127, 29, 29)
-                rect.set(3.2f * s, 1.7f * s, 6.0f * s, 5.3f * s)
-                c.drawOval(rect, p)
+            c.rotate((swayRot * 0.45f + wk.lookTilt * 0.18f) * 57.29578f)
+            if (useMan) {
+                SpriteRig.drawWalkerMan(c, bmp, pBg, srcRect, dstRect, -ww * 0.5f, -wh * 0.96f, ww, wh, ph, walking, t, idx.toFloat())
             } else {
-                p.style = Paint.Style.STROKE; p.color = hairCol; p.strokeWidth = 1.1f * s; p.strokeCap = Paint.Cap.ROUND
-                path.reset(); path.moveTo(2.0f * s, -3.2f * s); path.quadTo(3.9f * s, -4.2f * s, 5.7f * s, -3.2f * s); c.drawPath(path, p)
-                if (sin(t * 0.85f + wk.phase) > 0.96f) {
-                    p.color = Color.rgb(30, 27, 24); p.strokeWidth = 1.1f * s
-                    c.drawLine(2.6f * s, -0.9f * s, 5.2f * s, -0.9f * s, p)
-                } else {
-                    p.style = Paint.Style.FILL
-                    p.color = Color.rgb(30, 27, 24); c.drawCircle(4.0f * s, -0.9f * s, 1.25f * s, p)
-                    p.color = Color.WHITE; c.drawCircle(3.7f * s, -1.3f * s, 0.36f * s, p)
-                }
-                // Warm calm smile
-                p.style = Paint.Style.STROKE; p.color = Color.rgb(142, 76, 58); p.strokeWidth = 0.95f * s
-                path.reset(); path.moveTo(4.2f * s, 3.6f * s); path.quadTo(5.5f * s, 4.4f * s, 6.8f * s, 3.2f * s); c.drawPath(path, p)
-                p.style = Paint.Style.FILL
+                SpriteRig.drawWalkerWoman(c, bmp, pBg, srcRect, dstRect, -ww * 0.5f, -wh * 0.96f, ww, wh, ph, walking, t, idx.toFloat())
             }
-            // Ribbed knit beanie + brim + pom-pom
-            p.color = wk.scarf
-            rect.set(-8.2f * s, -10.8f * s, 8.2f * s, 5.6f * s)
-            c.drawArc(rect, 180f, 180f, true, p)
-            p.style = Paint.Style.STROKE; p.color = Color.argb(46, 0, 0, 0); p.strokeWidth = 0.9f * s
-            for (ri in -5..5 step 3) {
-                c.drawLine(ri * s, -9.2f * s, ri * s, -2.8f * s, p)
-            }
-            p.style = Paint.Style.FILL
-            p.color = Color.argb(60, 255, 255, 255)
-            rect.set(-8.4f * s, -4.4f * s, 8.4f * s, -1.0f * s)
-            c.drawRoundRect(rect, 1.6f * s, 1.6f * s, p)
-            p.color = wk.scarf; c.drawCircle(-0.8f * s, -11.4f * s, 2.7f * s, p)
-            c.restore()
-
-            // Mode-specific articulated front arm + prop (flail in panic if scared!)
-            if (wkScared) {
-                val flail = sin(t * 22f + wk.phase) * 0.35f
-                drawLimb2(c, 2f * s, -12f * s, 2.35f + flail, 7.2f * s, 0.35f, 6.2f * s, 4.3f * s, 3.6f * s, wk.coat, wk.coat, Color.rgb(248, 213, 184), 2.4f * s)
-            } else when (wk.mode) {
-                0 -> {
-                    val rakeSw = sin(t * 3.8f + wk.phase) * 0.28f
-                    drawLimb2(c, 3f * s, -12f * s, 0.45f + rakeSw, 7f * s, 0.5f, 6.5f * s, 4.3f * s, 3.6f * s, wk.coat, wk.coat, Color.rgb(109, 76, 65), 2.4f * s)
-                    p.style = Paint.Style.STROKE; p.color = Color.rgb(124, 83, 56); p.strokeWidth = 2.1f * s
-                    val rx = 22f * s + rakeSw * 12f * s
-                    c.drawLine(6f * s, -11f * s, rx, 14f * s, p)
-                    p.color = Color.rgb(82, 52, 33); p.strokeWidth = 1.6f * s
-                    for (ti in -2..2) c.drawLine(rx - 2f * s, 12f * s, rx + ti * 2.1f * s, 16f * s, p)
-                    p.style = Paint.Style.FILL
-                }
-                1 -> {
-                    drawLimb2(c, 2f * s, -12f * s, 0.35f, 6.8f * s, 0.95f, 6f * s, 4.3f * s, 3.6f * s, wk.coat, wk.coat, Color.rgb(248, 213, 184), 2.2f * s)
-                    val bx = 12f * s; val by = -1f * s + sin(ph) * 1.4f * s
-                    p.style = Paint.Style.STROKE; p.color = Color.rgb(124, 83, 56); p.strokeWidth = 1.6f * s
-                    rect.set(bx - 5.5f * s, by - 9.5f * s, bx + 5.5f * s, by + 1.5f * s)
-                    c.drawArc(rect, 180f, 180f, false, p)
-                    p.style = Paint.Style.FILL
-                    p.color = Color.rgb(176, 123, 74)
-                    path.reset(); path.moveTo(bx - 6.5f * s, by - 3f * s); path.lineTo(bx + 6.5f * s, by - 3f * s); path.lineTo(bx + 5f * s, by + 4f * s); path.lineTo(bx - 5f * s, by + 4f * s); path.close()
-                    c.drawPath(path, p)
-                    p.color = Color.rgb(214, 40, 40); rect.set(bx - 4.8f * s, by - 6.8f * s, bx + 0.8f * s, by - 1.2f * s); c.drawArc(rect, 180f, 180f, true, p)
-                    p.color = Color.rgb(245, 158, 11); rect.set(bx + 0.1f * s, by - 6.4f * s, bx + 4.9f * s, by - 1.6f * s); c.drawArc(rect, 180f, 180f, true, p)
-                }
-                2 -> {
-                    val swingL = sin(t * 3f + wk.phase) * 0.22f
-                    drawLimb2(c, 2f * s, -12f * s, 0.72f, 7.2f * s, 0.65f, 6.5f * s, 4.3f * s, 3.6f * s, wk.coat, wk.coat, Color.rgb(109, 76, 65), 2.3f * s)
-                    c.save()
-                    c.translate(15f * s, -8.5f * s)
-                    c.rotate(swingL * 57.29578f)
-                    p.color = Color.argb(41, 255, 209, 102); c.drawCircle(0f, 7f * s, 18f * s, p)
-                    p.color = Color.argb(87, 255, 214, 120); c.drawCircle(0f, 7f * s, 10f * s, p)
-                    p.style = Paint.Style.STROKE; p.color = Color.rgb(62, 39, 35); p.strokeWidth = 1.4f * s
-                    c.drawLine(0f, 0f, 0f, 3f * s, p)
-                    p.style = Paint.Style.FILL
-                    p.color = Color.rgb(62, 39, 35); c.drawRect(-3.8f * s, 2.5f * s, 3.8f * s, 4.3f * s, p); c.drawRect(-3.8f * s, 10.5f * s, 3.8f * s, 12.3f * s, p)
-                    p.color = Color.rgb(254, 240, 138); c.drawRect(-2.8f * s, 4f * s, 2.8f * s, 10.8f * s, p)
-                    c.restore()
-                }
-                3 -> {
-                    val umbTilt = (wind / (160f * d)).coerceIn(-0.25f, 0.25f)
-                    drawLimb2(c, 2f * s, -12f * s, 0.6f, 7f * s, 1.15f, 6.8f * s, 4.3f * s, 3.6f * s, wk.coat, wk.coat, Color.rgb(109, 76, 65), 2.2f * s)
-                    c.save()
-                    c.translate(11f * s, -14f * s)
-                    c.rotate(umbTilt * 57.29578f)
-                    p.style = Paint.Style.STROKE; p.color = Color.rgb(62, 39, 35); p.strokeWidth = 2f * s
-                    c.drawLine(0f, 5f * s, 0f, -28f * s, p)
-                    p.style = Paint.Style.FILL
-                    p.color = Color.rgb(198, 40, 40)
-                    rect.set(-21f * s, -39f * s, 21f * s, 3f * s)
-                    c.drawArc(rect, 180f, 180f, true, p)
-                    p.color = Color.rgb(153, 27, 27)
-                    rect.set(-16.5f * s, -20f * s, -3.5f * s, -16f * s); c.drawOval(rect, p)
-                    rect.set(3.5f * s, -20f * s, 16.5f * s, -16f * s); c.drawOval(rect, p)
-                    p.style = Paint.Style.STROKE; p.color = Color.rgb(62, 39, 35); p.strokeWidth = 1.6f * s
-                    c.drawLine(0f, -39f * s, 0f, -42.5f * s, p)
-                    p.style = Paint.Style.FILL
-                    c.restore()
-                }
-                else -> {
-                    val frontArmA = if (walking) -legA * 0.72f else 0.12f
-                    drawLimb2(c, 2f * s, -12f * s, frontArmA, 7.2f * s, 0.38f, 6.2f * s, 4.3f * s, 3.6f * s, wk.coat, wk.coat, Color.rgb(109, 76, 65), 2.4f * s)
-                }
-            }
-            c.restore()
             c.restore()
         }
     }
 
     private fun drawZombies(c: Canvas) {
+        val bmp = auZombieBmp ?: return
+        if (bmp.width <= 0 || bmp.height <= 0) return
+        p.style = Paint.Style.FILL
         for (zb in zombies) {
-            val s = zb.size * d * 1.1f
+            val s = zb.size * d * 1.12f
             val zy = zb.groundY - zb.jumpY
             val ph = zb.phase * 1.15f
             val limp = sin(ph)
-            val bob = abs(sin(ph)) * 2.1f * s + (if (limp > 0f) 1.1f * s else 0f)
-            val hunch = (if (zb.chasing) 0.34f else 0.22f) + sin(ph * 0.8f) * 0.05f
+            val bob = abs(sin(ph)) * 2.8f * s + (if (limp > 0f) 1.2f * s else 0f)
+            val hunch = (if (zb.chasing) 0.14f else 0.07f) + sin(ph * 0.85f) * 0.055f
+            val zh = 76f * s
+            val zw = zh * (bmp.width.toFloat() / bmp.height.toFloat())
             val shS = (1f - zb.jumpY / (150f * d)).coerceIn(0.35f, 1f)
 
-            val skin = when (zb.variant) { 1 -> Color.rgb(123, 148, 107); 2 -> Color.rgb(110, 133, 102); else -> Color.rgb(132, 155, 116) }
-            val skinDark = Color.rgb(74, 93, 65)
-            val coatCol = when (zb.variant) { 0 -> Color.rgb(49, 56, 52); 1 -> Color.rgb(75, 40, 50); else -> Color.rgb(64, 72, 55) }
-            val coatTrim = when (zb.variant) { 0 -> Color.rgb(31, 36, 33); 1 -> Color.rgb(49, 23, 31); else -> Color.rgb(43, 48, 37) }
-            val pantCol = when (zb.variant) { 0 -> Color.rgb(39, 42, 48); 1 -> Color.rgb(42, 38, 34); else -> Color.rgb(48, 52, 42) }
-
-            // Ground shadow
-            p.style = Paint.Style.FILL
-            p.color = Color.argb((71f * shS).toInt(), 0, 0, 0)
-            rect.set(zb.x - 13.5f * s * shS, zb.groundY + 2.5f * s - 3.8f * s * shS, zb.x + 13.5f * s * shS, zb.groundY + 2.5f * s + 3.8f * s * shS)
+            p.color = Color.argb((66f * shS).toInt(), 0, 0, 0)
+            rect.set(zb.x - 15f * s * shS, zb.groundY + 2.5f * s - 3.8f * s * shS, zb.x + 15f * s * shS, zb.groundY + 2.5f * s + 3.8f * s * shS)
             c.drawOval(rect, p)
 
-            // Subtle eerie green miasma wisps (layered circles, zero RadialGradient allocation)
             val wispPhase = t * 1.6f + zb.phase
             p.color = Color.argb(21, 132, 204, 22)
-            c.drawCircle(zb.x - zb.dir * 8f * s, zy - 12f * s + sin(wispPhase) * 3f * s, 9f * s, p)
-            c.drawCircle(zb.x + zb.dir * 6f * s, zy - 26f * s + cos(wispPhase * 1.3f) * 3f * s, 8f * s, p)
+            c.drawCircle(zb.x - zb.dir * 8f * s, zy - 14f * s + sin(wispPhase) * 3f * s, 10f * s, p)
+            c.drawCircle(zb.x + zb.dir * 6f * s, zy - 36f * s + cos(wispPhase * 1.3f) * 3f * s, 9f * s, p)
 
             c.save()
-            c.translate(zb.x, zy)
+            c.translate(zb.x, zy - bob)
             c.scale(zb.dir, 1f)
-
-            // Asymmetrical shambling 2-segment legs
-            val backLegA = -limp * 0.36f - 0.14f
-            val frontLegA = limp * 0.44f + 0.06f
-            val backKnee = max(0.12f, cos(ph) * 0.48f)
-            val frontKnee = max(0.08f, -cos(ph) * 0.56f)
-
-            drawLimb2(c, -2.5f * s, -15f * s - bob, backLegA, 8.2f * s, -backKnee, 8.2f * s, 5.2f * s, 4.1f * s, Color.rgb(30, 33, 36), pantCol, Color.rgb(38, 28, 24), 3.5f * s)
-            drawLimb2(c, 2.5f * s, -15f * s - bob, frontLegA, 8.4f * s, -frontKnee, 8.0f * s, 5.4f * s, 4.3f * s, pantCol, skinDark, Color.rgb(51, 37, 30), 3.6f * s)
-
-            // Exposed pale-green knee/shin patch on front leg
-            p.color = skin
-            val kx = 2.5f * s + sin(frontLegA) * 8f * s
-            rect.set(kx - 2.1f * s, -9.2f * s - bob, kx + 2.1f * s, -6.4f * s - bob)
-            c.drawOval(rect, p)
-
-            // Hunched tattered torso group
-            c.save()
-            c.translate(0f, -15f * s - bob)
-            c.rotate(hunch * 57.29578f)
-
-            // Outstretched crooked BACK arm reaching forward (+X) with clawed fingers
-            val reachWave = sin(t * 4.2f + zb.phase) * 0.16f
-            val backArmA = 1.24f + reachWave
-            drawLimb2(c, -2.0f * s, -13f * s, backArmA, 7.6f * s, 0.32f, 7.2f * s, 4.1f * s, 3.2f * s, coatTrim, coatTrim, skinDark, 2.3f * s)
-            c.save()
-            c.translate(
-                -2.0f * s + sin(backArmA) * 7.6f * s + sin(backArmA + 0.32f) * 7.2f * s,
-                -13f * s + cos(backArmA) * 7.6f * s + cos(backArmA + 0.32f) * 7.2f * s
-            )
-            p.style = Paint.Style.STROKE; p.color = skinDark; p.strokeWidth = 1.0f * s; p.strokeCap = Paint.Cap.ROUND
-            for (fi in -1..1) c.drawLine(0f, fi * 0.9f * s, 3.4f * s, fi * 1.4f * s + 1.0f * s, p)
-            p.style = Paint.Style.FILL
+            c.rotate(hunch * 0.55f * 57.29578f)
+            SpriteRig.drawZombie(c, bmp, pBg, srcRect, dstRect, -zw * 0.5f, -zh * 0.96f, zw, zh, ph, t, zb.phase)
             c.restore()
-
-            // Tattered dangling rag/tie hanging downward naturally
-            val ragSway = sin(t * 3.8f + zb.phase) * 1.8f * s - (wind / (110f * d)).coerceIn(-0.6f, 0.6f) * 4.0f * s
-            p.color = if (zb.variant == 1) Color.rgb(127, 29, 29) else Color.rgb(87, 83, 78)
-            path.reset()
-            path.moveTo(-4.8f * s, -14.4f * s)
-            path.quadTo(-6.2f * s + ragSway * 0.4f, -7.8f * s, -5.2f * s + ragSway, -0.5f * s)
-            path.lineTo(-2.6f * s + ragSway, -1.6f * s)
-            path.quadTo(-3.4f * s + ragSway * 0.3f, -8.5f * s, -2.0f * s, -14.4f * s)
-            path.close()
-            c.drawPath(path, p)
-
-            // Shredded tattered coat / jacket body with jagged torn bottom hem
-            p.color = coatCol
-            path.reset()
-            path.moveTo(-7.8f * s, -15.5f * s); path.lineTo(7.4f * s, -15.5f * s)
-            path.lineTo(9.4f * s, 2.2f * s); path.lineTo(6.2f * s, 4.6f * s)
-            path.lineTo(3.6f * s, 1.4f * s); path.lineTo(0.8f * s, 5.2f * s)
-            path.lineTo(-2.6f * s, 1.8f * s); path.lineTo(-5.8f * s, 4.9f * s)
-            path.lineTo(-9.2f * s, 2.0f * s); path.close()
-            c.drawPath(path, p)
-
-            // Torn chest hollow revealing bone-grey ribs
-            p.color = Color.rgb(30, 26, 24)
-            rect.set(-1.0f * s, -13.7f * s, 6.2f * s, -3.3f * s)
-            c.drawOval(rect, p)
-            p.style = Paint.Style.STROKE; p.color = Color.rgb(214, 211, 196); p.strokeWidth = 1.05f * s; p.strokeCap = Paint.Cap.ROUND
-            for (ri in 0..2) {
-                val ry = -10.8f * s + ri * 2.4f * s
-                path.reset(); path.moveTo(0.4f * s, ry); path.quadTo(2.8f * s, ry + 0.6f * s, 5.0f * s, ry - 0.2f * s)
-                c.drawPath(path, p)
-            }
-            p.style = Paint.Style.FILL
-
-            // Contrasting stitched fabric patch
-            p.color = when (zb.variant) { 0 -> Color.rgb(87, 83, 78); 1 -> Color.rgb(63, 63, 70); else -> Color.rgb(82, 82, 91) }
-            c.drawRect(-6.8f * s, -6.2f * s, -2.2f * s, -2.0f * s, p)
-            p.style = Paint.Style.STROKE; p.color = Color.argb(140, 214, 211, 196); p.strokeWidth = 0.7f * s
-            c.drawLine(-7.2f * s, -4.1f * s, -5.8f * s, -4.1f * s, p)
-            c.drawLine(-2.9f * s, -4.1f * s, -1.6f * s, -4.1f * s, p)
-            p.style = Paint.Style.FILL
-
-            // Frayed collar
-            p.color = coatTrim
-            path.reset()
-            path.moveTo(-7.2f * s, -15.5f * s); path.lineTo(-2.5f * s, -12.8f * s)
-            path.lineTo(0.5f * s, -15.2f * s); path.lineTo(5.6f * s, -12.6f * s)
-            path.lineTo(7.4f * s, -15.5f * s); path.close()
-            c.drawPath(path, p)
-
-            // Hunched neck + sinew
-            p.color = skinDark
-            c.drawRect(-2.6f * s, -21.2f * s, 2.6f * s, -15.4f * s, p)
-            p.style = Paint.Style.STROKE; p.color = Color.argb(72, 0, 0, 0); p.strokeWidth = 0.9f * s
-            c.drawLine(-0.5f * s, -20.5f * s, 0.4f * s, -15.5f * s, p)
-            p.style = Paint.Style.FILL
-
-            // Detailed sculpted zombie head tilted slightly forward
-            c.save()
-            c.translate(0.8f * s, -24.8f * s)
-            c.rotate((0.14f + sin(ph * 1.1f) * 0.08f) * 57.29578f)
-
-            // Cranium + gaunt jaw contour
-            p.color = skin
-            rect.set(-8.1f * s, -9.3f * s, 8.1f * s, 6.9f * s)
-            c.drawOval(rect, p)
-            path.reset()
-            path.moveTo(-7.2f * s, 0.2f * s)
-            path.lineTo(7.2f * s, 0.2f * s)
-            path.lineTo(7.2f * s, 4.4f * s)
-            path.quadTo(3.2f * s, 7.6f * s, -1.4f * s, 6.2f * s)
-            path.quadTo(-6.2f * s, 4.8f * s, -7.2f * s, 0.2f * s)
-            path.close()
-            c.drawPath(path, p)
-
-            // Cheekbone hollow
-            p.color = Color.argb(97, 30, 40, 22)
-            rect.set(-0.6f * s, -0.1f * s, 5.8f * s, 2.9f * s); c.drawOval(rect, p)
-            rect.set(-7.6f * s, -2.6f * s, -3.6f * s, 3.0f * s); c.drawOval(rect, p)
-
-            // Crooked ear
-            p.color = skinDark
-            rect.set(-8.5f * s, -3.0f * s, -5.1f * s, 2.0f * s); c.drawOval(rect, p)
-
-            // Messy dark hair tufts
-            p.color = Color.rgb(30, 27, 24)
-            path.reset()
-            path.moveTo(-7.6f * s, -2.5f * s)
-            path.quadTo(-8.8f * s, -9.8f * s, -1.8f * s, -10.2f * s)
-            path.lineTo(-0.4f * s, -7.8f * s); path.lineTo(2.4f * s, -10.0f * s)
-            path.lineTo(4.0f * s, -7.2f * s); path.lineTo(6.6f * s, -8.5f * s)
-            path.lineTo(5.6f * s, -5.0f * s); path.quadTo(-1.0f * s, -6.2f * s, -7.2f * s, -2.5f * s)
-            path.close()
-            c.drawPath(path, p)
-
-            // Stitched forehead scar
-            p.style = Paint.Style.STROKE; p.color = Color.rgb(63, 29, 29); p.strokeWidth = 0.9f * s
-            c.drawLine(-1.6f * s, -5.8f * s, 2.4f * s, -4.4f * s, p)
-            p.color = Color.rgb(30, 27, 24); p.strokeWidth = 0.65f * s
-            for (si in 0..2) {
-                val sx = -0.8f * s + si * 1.2f * s
-                val sy = -5.5f * s + si * 0.42f * s
-                c.drawLine(sx - 0.3f * s, sy - 0.9f * s, sx + 0.3f * s, sy + 0.9f * s, p)
-            }
-            p.style = Paint.Style.FILL
-
-            // Sunken dark eye socket + eerie glowing pale-lime eye (layered circles)
-            p.color = Color.rgb(20, 27, 18)
-            rect.set(1.1f * s, -4.0f * s, 6.5f * s, 0.4f * s); c.drawOval(rect, p)
-            p.color = Color.argb(87, 190, 242, 100); c.drawCircle(4.2f * s, -1.8f * s, 3.0f * s, p)
-            p.color = Color.rgb(217, 249, 157); c.drawCircle(4.3f * s, -1.8f * s, 1.35f * s, p)
-            p.color = Color.rgb(54, 83, 20); c.drawCircle(4.6f * s, -1.8f * s, 0.55f * s, p)
-
-            // Open slack jaw with crooked pale teeth
-            val jawOpen = 1.8f * s + max(0f, sin(t * 4.5f + zb.phase)) * 1.2f * s + (if (zb.chasing) 1.1f * s else 0f)
-            p.color = Color.rgb(43, 17, 21)
-            rect.set(0.2f * s, 3.4f * s - jawOpen * 0.72f, 7.4f * s, 3.4f * s + jawOpen * 0.72f)
-            c.drawOval(rect, p)
-            p.color = Color.rgb(231, 229, 208)
-            c.drawRect(1.8f * s, 2.1f * s, 2.9f * s, 3.3f * s, p)
-            c.drawRect(3.6f * s, 2.0f * s, 4.8f * s, 3.4f * s, p)
-            c.drawRect(5.4f * s, 2.3f * s, 6.3f * s, 3.3f * s, p)
-            c.drawRect(2.7f * s, 3.5f * s + jawOpen * 0.25f, 3.8f * s, 4.5f * s + jawOpen * 0.25f, p)
-            c.drawRect(4.6f * s, 3.4f * s + jawOpen * 0.25f, 5.6f * s, 4.5f * s + jawOpen * 0.25f, p)
-
-            c.restore() // end head
-
-            // Outstretched crooked FRONT arm reaching forward (+X) toward prey
-            val frontArmA = 1.42f - reachWave * 0.9f + (if (zb.chasing) 0.14f else 0f)
-            drawLimb2(c, 3.0f * s, -12.4f * s, frontArmA, 7.8f * s, 0.22f, 7.6f * s, 4.4f * s, 3.5f * s, coatCol, coatCol, skin, 2.5f * s)
-            c.save()
-            c.translate(
-                3.0f * s + sin(frontArmA) * 7.8f * s + sin(frontArmA + 0.22f) * 7.6f * s,
-                -12.4f * s + cos(frontArmA) * 7.8f * s + cos(frontArmA + 0.22f) * 7.6f * s
-            )
-            p.style = Paint.Style.STROKE; p.color = skin; p.strokeWidth = 1.1f * s; p.strokeCap = Paint.Cap.ROUND
-            path.reset()
-            path.moveTo(0f, -1.2f * s); path.quadTo(2.4f * s, -1.8f * s, 3.8f * s, -0.6f * s)
-            path.moveTo(0f, 0f); path.quadTo(2.8f * s, -0.1f * s, 4.2f * s, 1.1f * s)
-            path.moveTo(0f, 1.2f * s); path.quadTo(2.2f * s, 1.5f * s, 3.2f * s, 2.7f * s)
-            c.drawPath(path, p)
-            p.style = Paint.Style.FILL
-            c.restore()
-
-            c.restore() // end torso
-            c.restore() // end zombie
         }
     }
 
     private fun drawGeese(c: Canvas) {
-        val night = nightF > 0.5f
-        val bodyCol = if (night) Color.rgb(148, 163, 184) else Color.rgb(120, 98, 80)
-        val wingUpper = if (night) Color.rgb(203, 213, 225) else Color.rgb(155, 133, 113)
-        val wingTip = if (night) Color.rgb(71, 85, 105) else Color.rgb(44, 36, 30)
-        p.style = Paint.Style.FILL
+        val bmp = auGooseBmp ?: return
+        if (bmp.width <= 0 || bmp.height <= 0) return
         for (g in geese) {
-            val s = 1.05f * d * g.scale
+            val s = 1.12f * d * g.scale
             val dir = if (g.vx >= 0f) 1f else -1f
-            val pitch = (g.vy / (240f * d)).coerceIn(-0.4f, 0.4f)
-            val p1 = sin(g.wingPhase)
-            val p2 = sin(g.wingPhase - 0.85f)
-            val elbowY = -p1 * 11f * s
-            val tipY = elbowY - p2 * 11f * s
+            val pitch = (g.vy / (240f * d)).coerceIn(-0.35f, 0.35f)
+            val flap = sin(g.wingPhase)
+            val bobY = flap * 3.0f * s
+            val sqY = 1f - abs(flap) * 0.14f
+            val sqX = 1f + abs(flap) * 0.06f
+            val gw = 56f * s
+            val gh = gw * (bmp.height.toFloat() / bmp.width.toFloat())
 
             c.save()
-            c.translate(g.x, g.y)
+            c.translate(g.x, g.y + bobY)
             c.scale(dir, 1f)
-            c.rotate(pitch * 57.29578f)
-            // Far wing
-            p.color = wingTip
-            path.reset()
-            path.moveTo(1f * s, -1f * s); path.lineTo(-3f * s, elbowY * 0.82f - 3f * s)
-            path.lineTo(-10f * s, tipY * 0.76f - 2f * s); path.lineTo(-7f * s, 0f); path.close()
-            c.drawPath(path, p)
-            // Trailing feet
-            p.style = Paint.Style.STROKE; p.color = Color.rgb(30, 27, 24); p.strokeWidth = 1.5f * s
-            c.drawLine(-7f * s, 1.5f * s, -13f * s, 2.2f * s, p)
-            p.style = Paint.Style.FILL
-            // White rump & tail fan
-            p.color = Color.rgb(248, 250, 252)
-            path.reset(); path.moveTo(-7f * s, -1.5f * s); path.lineTo(-13.5f * s, -2.8f * s); path.lineTo(-12.5f * s, 2.2f * s); path.lineTo(-7f * s, 2f * s); path.close()
-            c.drawPath(path, p)
-            // Body
-            p.color = bodyCol
-            rect.set(-9.2f * s, -3.8f * s, 7.2f * s, 3.8f * s)
-            c.drawOval(rect, p)
-            // Extended Canada-goose neck & head
-            p.style = Paint.Style.STROKE; p.color = Color.rgb(36, 32, 29); p.strokeWidth = 3f * s; p.strokeCap = Paint.Cap.ROUND
-            path.reset(); path.moveTo(5.5f * s, -1f * s); path.quadTo(11f * s, -1.5f * s, 14.5f * s, -3f * s)
-            c.drawPath(path, p)
-            p.style = Paint.Style.FILL
-            p.color = Color.rgb(30, 27, 24)
-            rect.set(12.9f * s, -5.2f * s, 18.1f * s, -1.4f * s)
-            c.drawOval(rect, p)
-            p.color = Color.rgb(248, 250, 252)
-            rect.set(13.8f * s, -3.5f * s, 16.2f * s, -1.7f * s)
-            c.drawOval(rect, p)
-            p.color = Color.rgb(17, 16, 14)
-            path.reset(); path.moveTo(17.8f * s, -3.8f * s); path.lineTo(21.2f * s, -2.8f * s); path.lineTo(17.6f * s, -2.1f * s); path.close()
-            c.drawPath(path, p)
-            // Near 2-segment wing with dark primary feathers
-            p.color = wingUpper
-            path.reset(); path.moveTo(3f * s, -1f * s); path.lineTo(-1f * s, elbowY - 2f * s); path.lineTo(-8f * s, elbowY * 0.72f + 1.5f * s); path.lineTo(-5f * s, 1.5f * s); path.close()
-            c.drawPath(path, p)
-            p.color = wingTip
-            path.reset(); path.moveTo(-1f * s, elbowY - 2f * s); path.lineTo(-11f * s, tipY - 1.5f * s); path.lineTo(-14.5f * s, tipY + 2f * s); path.lineTo(-7.5f * s, elbowY * 0.72f + 1.8f * s); path.close()
-            c.drawPath(path, p)
+            c.rotate((pitch + flap * 0.04f) * 57.29578f)
+            SpriteRig.drawGoose(c, bmp, pBg, srcRect, dstRect, -gw * 0.5f, -gh * 0.5f, gw, gh, g.wingPhase)
             c.restore()
         }
     }
 
     private fun drawBats(c: Canvas) {
-        p.style = Paint.Style.FILL
+        val bmp = auBatBmp ?: return
+        if (bmp.width <= 0 || bmp.height <= 0) return
         for (b in bats) {
-            val s = 1.08f * d * b.scale
+            val s = 1.12f * d * b.scale
             val dir = if (b.vx >= 0f) 1f else -1f
-            val flap1 = sin(b.wingPhase)
-            val flap2 = sin(b.wingPhase - 0.7f)
-            val wristX = 9.5f * s
-            val wristY = -4.5f * s - flap1 * 8.5f * s
-            val tipX = 20f * s
-            val tipY = -1f * s - flap2 * 11f * s
+            val flap = sin(b.wingPhase)
+            val bobY = flap * 3.2f * s
+            val sqY = 1f - abs(flap) * 0.24f
+            val sqX = 1f + abs(flap) * 0.08f
+            val bw = 54f * s
+            val bh = bw * (bmp.height.toFloat() / bmp.width.toFloat())
 
             c.save()
-            c.translate(b.x, b.y)
+            c.translate(b.x, b.y + bobY)
             c.scale(dir, 1f)
-            c.rotate(sin(b.wingPhase) * 0.08f * 57.29578f)
-            for (side in floatArrayOf(-1f, 1f)) {
-                c.save()
-                c.scale(side, 1f)
-                p.color = Color.argb(224, 26, 20, 38)
-                path.reset()
-                path.moveTo(1.5f * s, -1.5f * s)
-                path.quadTo(wristX * 0.55f, wristY - 2f * s, wristX, wristY)
-                path.quadTo((wristX + tipX) * 0.55f, (wristY + tipY) * 0.55f - 1f * s, tipX, tipY)
-                path.quadTo(tipX * 0.72f, tipY * 0.35f + 4f * s, 12.5f * s, 3.8f * s + flap2 * 2f * s)
-                path.quadTo(9.5f * s, 1.8f * s, 6.2f * s, 4.5f * s + flap1 * 1.5f * s)
-                path.quadTo(3.5f * s, 2.5f * s, 1.5f * s, 4.2f * s)
-                path.close()
-                c.drawPath(path, p)
-                p.style = Paint.Style.STROKE; p.color = Color.rgb(59, 47, 74); p.strokeWidth = 1.2f * s
-                c.drawLine(1.5f * s, -1f * s, wristX, wristY, p)
-                c.drawLine(wristX, wristY, tipX, tipY, p)
-                c.drawLine(wristX, wristY, 12.5f * s, 3.8f * s + flap2 * 2f * s, p)
-                c.drawLine(wristX, wristY, 6.2f * s, 4.5f * s + flap1 * 1.5f * s, p)
-                p.style = Paint.Style.FILL
-                c.restore()
-            }
-            // Body, head, pointed ears & subtle amber eyes
-            p.color = Color.rgb(24, 20, 36)
-            rect.set(-3.6f * s, -4.7f * s, 3.6f * s, 5.7f * s); c.drawOval(rect, p)
-            c.drawCircle(0f, -4.5f * s, 3.1f * s, p)
-            path.reset(); path.moveTo(-2.6f * s, -6f * s); path.lineTo(-3.6f * s, -10.5f * s); path.lineTo(-0.5f * s, -7f * s); path.close(); c.drawPath(path, p)
-            path.reset(); path.moveTo(2.6f * s, -6f * s); path.lineTo(3.6f * s, -10.5f * s); path.lineTo(0.5f * s, -7f * s); path.close(); c.drawPath(path, p)
-            if (halloweenOn || nightF > 0.35f) {
-                p.color = Color.rgb(251, 191, 36)
-                c.drawCircle(-1.1f * s, -4.8f * s, 0.7f * s, p)
-                c.drawCircle(1.1f * s, -4.8f * s, 0.7f * s, p)
-            }
+            c.rotate(flap * 0.07f * 57.29578f)
+            SpriteRig.drawBat(c, bmp, pBg, srcRect, dstRect, -bw * 0.5f, -bh * 0.5f, bw, bh, b.wingPhase)
             c.restore()
         }
     }
