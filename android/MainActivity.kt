@@ -1444,18 +1444,28 @@ class MainActivity : Activity() {
         fun refreshVisibility() {
             val q = normalizeQuery(searchQuery)
             val showWinter = q.isNotEmpty() || selectedSeason == "hiver"
+            val showSpring = q.isEmpty() && selectedSeason == "printemps"
+            val showSummer = q.isEmpty() && selectedSeason == "ete"
+            val showAutumn = q.isEmpty() && selectedSeason == "automne"
             cardEntries.forEach { entry ->
-                val visible = if (!showWinter) {
-                    false
-                } else if (q.isNotEmpty()) {
+                val visible = if (q.isNotEmpty()) {
                     entry.keywords.contains(q)
-                } else {
+                } else if (showWinter) {
                     entry.tab == activeTab
+                } else if (showSpring) {
+                    entry.tab == "sp_$seasonSubTab"
+                } else if (showSummer) {
+                    entry.tab == "su_$seasonSubTab"
+                } else if (showAutumn) {
+                    entry.tab == "au_$seasonSubTab"
+                } else {
+                    false
                 }
                 entry.root.visibility = if (visible) View.VISIBLE else View.GONE
             }
-            seasonPlaceholder.visibility = if (showWinter) View.GONE else View.VISIBLE
-            if (!showWinter) renderSeasonPlaceholder()
+            val showPlaceholder = q.isEmpty() && !showWinter && !showSpring && !showSummer && !showAutumn
+            seasonPlaceholder.visibility = if (showPlaceholder) View.VISIBLE else View.GONE
+            if (showPlaceholder) renderSeasonPlaceholder()
             updateTabChrome()
         }
         refreshVisibilityFn = { refreshVisibility() }
@@ -1470,7 +1480,11 @@ class MainActivity : Activity() {
             b.setPadding(dp(2), dp(6), dp(2), dp(6))
             b.setOnClickListener {
                 selectedSeason = s.id
-                prefs.edit().putString("selected_season", s.id).apply()
+                val ed = prefs.edit().putString("selected_season", s.id)
+                if (s.id == "printemps" || s.id == "ete" || s.id == "automne" || s.id == "hiver") {
+                    ed.putString("season", s.id)
+                }
+                ed.apply()
                 for (entry in cardEntries) entry.setOpen(false)
                 if (searchQuery.isNotEmpty()) {
                     searchQuery = ""
@@ -2560,6 +2574,289 @@ class MainActivity : Activity() {
         choiceGrid(cBattery, "battery_saver_mode", arrayOf("Auto (système)", "Toujours actif", "Désactivé"), 0, 3)
         sliderRange(cBattery, "Seuil de batterie faible", "battery_saver_threshold", 20, 10, 50) { "$it %" }
         note(cBattery, "Détecte automatiquement le mode économie d'énergie Android et le niveau de batterie. Réduit la cadence (~30 ips) et allège les particules pour préserver l'autonomie.")
+
+        // ================= PRINTEMPS =================
+
+        // Ambiance
+        val cSpDecor = card(col, "sp_decor", "sp_ambiance", "🌸 Décor & ciel de printemps", "printemps decor ciel cerisier prairie jardin verger etang moulin soleil nuages arc en ciel")
+        note(cSpDecor, "Choisis un paysage printanier : le ciel, la lumière, les étoiles et les lucioles suivent l'heure réelle ou simulée.")
+        choiceGrid(cSpDecor, "spring_scene", arrayOf("🌸 Cerisiers", "🌼 Prairie", "🌉 Ruisseau", "🏡 Verger", "🪷 Étang", "🌷 Moulin"), 0, 3)
+        toggle(cSpDecor, "Le ciel suit l'heure réelle", "cycle_on", true)
+        toggle(cSpDecor, "🌙 Mode nuit", "spring_night_on", false)
+        toggle(cSpDecor, "🕒 Cycle jour/nuit à heure réelle", "spring_realtime_on", false)
+        slider(cSpDecor, "Heure simulée (pour tester)", "sim_hour", 0, 24) { if (it == 0) "heure réelle" else "${it - 1} h" }
+        toggle(cSpDecor, "Rayons de soleil dorés", "spring_sunbeams_on", true)
+        toggle(cSpDecor, "Nuages flottants", "spring_clouds_on", true)
+        toggle(cSpDecor, "Arc-en-ciel pastel", "spring_rainbow_on", true)
+        slider(cSpDecor, "Assombrir la photo", "dim", 30, 80) { "$it %" }
+
+        val cSpWeather = card(col, "sp_weather", "sp_ambiance", "🌦️ Averses, brise & pollen", "printemps pluie averse brise vent pollen")
+        toggle(cSpWeather, "Petite averse printanière", "spring_rain_on", false)
+        slider(cSpWeather, "Intensité de la pluie", "spring_rain_intensity", 40, 100) { "$it %" }
+        slider(cSpWeather, "Force de la brise", "spring_wind", 35, 100) { "$it %" }
+        toggle(cSpWeather, "Poussière de pollen doré", "spring_pollen_on", true)
+        note(cSpWeather, "L'averse fait onduler les flaques tandis que la brise anime les fleurs, les lianes et les cerfs-volants.")
+
+        // Persos & Faune (chaque animal séparé)
+        val cSpRabbits = card(col, "sp_rabbits", "sp_persos", "🐰 Lapins", "printemps lapin sauter pelage")
+        toggle(cSpRabbits, "Activer les lapins (attrapables)", "spring_rabbits_on", true)
+        sliderRange(cSpRabbits, "Nombre de lapins", "spring_rabbit_count", 1, 1, 5) { "$it" }
+        choiceGrid(cSpRabbits, "spring_rabbit_style", arrayOf("Blanc", "Caramel", "Gris", "Cacao", "Aléatoire"), 0, 3)
+
+        val cSpGardeners = card(col, "sp_gardeners", "sp_persos", "🧑‍🌾 Jardiniers", "printemps jardinier arroser planter")
+        toggle(cSpGardeners, "Activer les jardiniers", "spring_gardeners_on", true)
+        sliderRange(cSpGardeners, "Nombre de jardiniers", "spring_gardener_count", 1, 1, 3) { "$it" }
+        choiceGrid(cSpGardeners, "spring_gardener_mode", arrayOf("Arroser", "Planter", "Papillons", "Pique-nique", "Aléatoire"), 0, 3)
+
+        val cSpButterflies = card(col, "sp_butterflies", "sp_persos", "🦋 Papillons", "printemps papillon insecte")
+        toggle(cSpButterflies, "Activer les papillons", "spring_butterflies_on", true)
+        sliderRange(cSpButterflies, "Nombre de papillons", "spring_butterfly_count", 4, 2, 16) { "$it" }
+
+        val cSpBees = card(col, "sp_bees", "sp_persos", "🐝 Abeilles", "printemps abeille insecte")
+        toggle(cSpBees, "Activer les abeilles", "spring_bees_on", true)
+        sliderRange(cSpBees, "Nombre d'abeilles", "spring_bee_count", 2, 1, 10) { "$it" }
+
+        val cSpLadybugs = card(col, "sp_ladybugs", "sp_persos", "🐞 Coccinelles", "printemps coccinelle herbe")
+        toggle(cSpLadybugs, "Activer les coccinelles", "spring_ladybugs_on", true)
+
+        val cSpBirds = card(col, "sp_birds", "sp_persos", "🐦 Oiseaux chanteurs", "printemps oiseau chant")
+        toggle(cSpBirds, "Activer les oiseaux", "spring_birds_on", true)
+        choiceGrid(cSpBirds, "spring_bird_freq", arrayOf("Calme", "Normal", "Animé"), 0, 3)
+
+        val cSpDucks = card(col, "sp_ducks", "sp_persos", "🦆 Famille de canards", "printemps canard ruisseau etang")
+        toggle(cSpDucks, "Activer les canards (ruisseau / étang)", "spring_ducks_on", true)
+
+        val cSpFrogs = card(col, "sp_frogs", "sp_persos", "🐸 Grenouilles", "printemps grenouille nenuphar")
+        toggle(cSpFrogs, "Activer les grenouilles (sur nénuphars)", "spring_frogs_on", true)
+
+        val cSpKites = card(col, "sp_kites", "sp_persos", "🪁 Cerfs-volants", "printemps cerf volant")
+        toggle(cSpKites, "Activer les cerfs-volants", "spring_kites_on", false)
+
+        val cSpMower = card(col, "sp_mower", "sp_persos", "🚜 Tondeuse à gazon & herbe", "printemps tondeuse herbe gazon jardinier")
+        toggle(cSpMower, "Activer la tondeuse autoportée", "spring_mower_on", true)
+        sliderRange(cSpMower, "Vitesse de la tondeuse", "spring_mower_speed", 38, 5, 100) { "$it %" }
+        slider(cSpMower, "Pousse de l'herbe", "spring_grass_growth", 45, 100) { "$it %" }
+
+        val cSpAct = card(col, "sp_actions", "sp_persos", "✨ Actions en direct", "printemps appeler action rafale petales tondeuse")
+        button(cSpAct, "🚜 Envoyer la tondeuse", Color.parseColor("#2E7D32")) {
+            prefs.edit().putLong("call_spring_mower", System.currentTimeMillis()).apply()
+            Toast.makeText(this, "La tondeuse démarre !", Toast.LENGTH_SHORT).show()
+        }
+        button(cSpAct, "🧑‍🌾 Appeler les jardiniers", Color.parseColor("#2E7D32")) {
+            prefs.edit().putLong("call_spring_gardeners", System.currentTimeMillis()).apply()
+            Toast.makeText(this, "Les jardiniers arrivent !", Toast.LENGTH_SHORT).show()
+        }
+        button(cSpAct, "🦋 Envolée de papillons", Color.parseColor("#2E7D32")) {
+            prefs.edit().putLong("call_spring_butterflies", System.currentTimeMillis()).apply()
+            Toast.makeText(this, "Envolée de papillons !", Toast.LENGTH_SHORT).show()
+        }
+        button(cSpAct, "🐦 Passage d'oiseaux", Color.parseColor("#37474F")) {
+            prefs.edit().putLong("call_spring_birds", System.currentTimeMillis()).apply()
+            Toast.makeText(this, "Passage d'oiseaux dans le ciel", Toast.LENGTH_SHORT).show()
+        }
+        button(cSpAct, "🌸 Douche de pétales", Color.parseColor("#C62828")) {
+            prefs.edit().putLong("call_spring_gust", System.currentTimeMillis()).apply()
+            Toast.makeText(this, "Rafale fleurie !", Toast.LENGTH_SHORT).show()
+        }
+
+        // Effets & Écran
+        val cSpPetals = card(col, "sp_petals", "sp_effets", "🌺 Pluie de pétales & pissenlits", "printemps petale cerisier pissenlit tapis sol")
+        toggle(cSpPetals, "Pétales en suspension", "spring_petals_on", true)
+        choiceGrid(cSpPetals, "spring_petal_style", arrayOf("Cerisier", "Blanc", "Prairie", "Feuilles", "Mix"), 0, 3)
+        slider(cSpPetals, "Densité des pétales", "spring_petal_density", 28, 100) { "$it %" }
+        slider(cSpPetals, "Taille des pétales", "spring_petal_size", 44, 100) { "$it %" }
+        toggle(cSpPetals, "Tapis de pétales au sol", "spring_petal_accum", true)
+        toggle(cSpPetals, "Aigrettes de pissenlit (tactiles)", "spring_dandelions_on", false)
+
+        val cSpVines = card(col, "sp_vines", "sp_effets", "🌿 Lianes fleuries & rosée", "printemps liane glycine lierre rosee fleur toucher")
+        toggle(cSpVines, "Branches & lianes en haut de l'écran", "spring_vines_on", true)
+        choiceGrid(cSpVines, "spring_vine_style", arrayOf("Cerisier", "Glycine", "Lierre"), 0, 3)
+        toggle(cSpVines, "Gouttes de rosée matinale", "spring_dew_on", true)
+        toggle(cSpVines, "Planter une fleur au toucher", "spring_flowers_interactive", true)
+
+        val cSpBubbles = card(col, "sp_bubbles", "sp_effets", "🫧 Bulles, inclinaison & batterie", "printemps bulle savon inclinaison batterie")
+        toggle(cSpBubbles, "Bulles de savon irisées (à éclater)", "spring_bubbles_on", false)
+        toggle(cSpBubbles, "Pétales & lianes suivent l'inclinaison", "tilt_snow", true)
+        slider(cSpBubbles, "Sensibilité à l'inclinaison", "tilt_sens", 60, 100) { "$it %" }
+        choiceGrid(cSpBubbles, "battery_saver_mode", arrayOf("Auto (système)", "Toujours actif", "Désactivé"), 0, 3)
+
+        // ================= ÉTÉ =================
+
+        val cSuDecor = card(col, "su_decor", "su_ambiance", "🏖️ Décor & ciel d'été", "ete plage lagon crique camping tournesols port soleil nuages vagues")
+        note(cSuDecor, "Choisis un décor estival : le soleil, le phare, les étoiles et les lanternes suivent l'heure réelle ou simulée.")
+        choiceGrid(cSuDecor, "summer_scene", arrayOf("🏖️ Plage", "🏝️ Lagon", "🌅 Crique", "🏕️ Camping", "🌻 Tournesols", "⛵ Port"), 0, 3)
+        toggle(cSuDecor, "Le ciel suit l'heure réelle", "cycle_on", true)
+        toggle(cSuDecor, "🌙 Mode nuit", "summer_night_on", false)
+        toggle(cSuDecor, "🕒 Cycle jour/nuit à heure réelle", "summer_realtime_on", false)
+        slider(cSuDecor, "Heure simulée (pour tester)", "sim_hour", 0, 24) { if (it == 0) "heure réelle" else "${it - 1} h" }
+        toggle(cSuDecor, "Rayons de soleil dorés", "summer_sunbeams_on", true)
+        toggle(cSuDecor, "Nuages d'été", "summer_clouds_on", true)
+        toggle(cSuDecor, "Vagues animées", "summer_waves_on", true)
+        slider(cSuDecor, "Assombrir la photo", "dim", 30, 80) { "$it %" }
+
+        val cSuWeather = card(col, "su_weather", "su_ambiance", "🌊 Brise marine, chaleur & orage", "ete vent brise chaleur orage pluie eclairs")
+        slider(cSuWeather, "Force de la brise marine", "summer_wind", 30, 100) { "$it %" }
+        toggle(cSuWeather, "Brume de chaleur à l'horizon", "summer_heat_shimmer_on", false)
+        toggle(cSuWeather, "Orage d'été (pluie & éclairs doux)", "summer_storm_on", false)
+
+        val cSuHumans = card(col, "su_humans", "su_persos", "🏖️ Estivants", "ete plage personnage ballon chateau sable feu camp")
+        toggle(cSuHumans, "Activer les estivants", "summer_characters_on", true)
+        sliderRange(cSuHumans, "Nombre de personnages", "summer_character_count", 1, 1, 4) { "$it" }
+        choiceGrid(cSuHumans, "summer_character_mode", arrayOf("Détente", "Ballon", "Château", "Feu de camp", "Au hasard"), 4, 3)
+
+        val cSuCrabs = card(col, "su_crabs", "su_persos", "🦀 Crabes", "ete crabe sable")
+        toggle(cSuCrabs, "Activer les crabes (attrapables)", "summer_crabs_on", true)
+        sliderRange(cSuCrabs, "Nombre de crabes", "summer_crab_count", 1, 1, 5) { "$it" }
+        choiceGrid(cSuCrabs, "summer_crab_style", arrayOf("Variés", "Rouge", "Corail", "Sable"), 0, 4)
+
+        val cSuDolphins = card(col, "su_dolphins", "su_persos", "🐬 Dauphins", "ete dauphin mer")
+        toggle(cSuDolphins, "Activer les dauphins sauteurs", "summer_dolphins_on", true)
+
+        val cSuBoats = card(col, "su_boats", "su_persos", "⛵ Voiliers", "ete voilier bateau")
+        toggle(cSuBoats, "Activer les voiliers à l'horizon", "summer_boats_on", true)
+
+        val cSuBirds = card(col, "su_birds", "su_persos", "🕊️ Mouettes & goélands", "ete mouette goeland oiseau")
+        toggle(cSuBirds, "Activer les mouettes", "summer_birds_on", true)
+        choiceGrid(cSuBirds, "summer_bird_freq", arrayOf("Calme", "Normal", "Animé"), 0, 3)
+
+        val cSuDragonflies = card(col, "su_dragonflies", "su_persos", "🦟 Libellules", "ete libellule insecte")
+        toggle(cSuDragonflies, "Activer les libellules", "summer_dragonflies_on", true)
+        sliderRange(cSuDragonflies, "Nombre de libellules", "summer_dragonfly_count", 2, 1, 8) { "$it" }
+
+        val cSuCicadas = card(col, "su_cicadas", "su_persos", "🦗 Cigales", "ete cigale chant")
+        toggle(cSuCicadas, "Activer les ondes de chant des cigales", "summer_cicadas_on", false)
+
+        val cSuAct = card(col, "su_actions", "su_persos", "✨ Actions en direct", "ete dauphin ballon feu artifice perseides meteore")
+        button(cSuAct, "🐬 Saut de dauphins", Color.parseColor("#2E7D32")) {
+            prefs.edit().putLong("call_summer_dolphins", System.currentTimeMillis()).apply()
+            Toast.makeText(this, "Les dauphins sautent !", Toast.LENGTH_SHORT).show()
+        }
+        button(cSuAct, "🏐 Lancer le ballon de plage", Color.parseColor("#37474F")) {
+            prefs.edit().putLong("call_summer_ball", System.currentTimeMillis()).apply()
+            Toast.makeText(this, "Ballon en jeu !", Toast.LENGTH_SHORT).show()
+        }
+        button(cSuAct, "🎆 Feu d'artifice d'été", Color.parseColor("#C62828")) {
+            prefs.edit().putLong("call_summer_fireworks", System.currentTimeMillis()).apply()
+            Toast.makeText(this, "Feu d'artifice lancé !", Toast.LENGTH_SHORT).show()
+        }
+        button(cSuAct, "🌠 Pluie de Perséides", Color.parseColor("#2E7D32")) {
+            prefs.edit().putLong("call_summer_meteors", System.currentTimeMillis()).apply()
+            Toast.makeText(this, "Pluie d'étoiles filantes !", Toast.LENGTH_SHORT).show()
+        }
+
+        val cSuNight = card(col, "su_night", "su_effets", "✨ Lucioles, Perséides & feux d'été", "ete luciole nuit perseides etoile filante feu artifice")
+        toggle(cSuNight, "Lucioles dorées (soir & nuit)", "summer_fireflies_on", true)
+        slider(cSuNight, "Densité des lucioles", "summer_firefly_density", 32, 100) { "$it %" }
+        toggle(cSuNight, "Étoiles filantes (Perséides)", "summer_meteors_on", true)
+        choiceGrid(cSuNight, "summer_meteor_freq", arrayOf("Calme", "Normal", "Perséides"), 0, 3)
+        toggle(cSuNight, "Feux d'artifice automatiques", "summer_fireworks_on", false)
+
+        val cSuProps = card(col, "su_props", "su_effets", "🏮 Lanternes, reflets & coquillages", "ete lanterne ciel reflet eau scintillement coquillage etoile mer")
+        toggle(cSuProps, "Scintillements sur l'eau", "summer_sparkles_on", true)
+        toggle(cSuProps, "Lanternes célestes (soir & nuit)", "summer_lanterns_on", true)
+        toggle(cSuProps, "Coquillages & étoiles de mer (tactiles)", "summer_shells_on", true)
+
+        val cSuFrame = card(col, "su_frame", "su_effets", "🌴 Cadre tropical, inclinaison & batterie", "ete palme hibiscus guirlande inclinaison batterie")
+        toggle(cSuFrame, "Décor en haut de l'écran", "summer_frame_on", true)
+        choiceGrid(cSuFrame, "summer_frame_style", arrayOf("🌴 Palmes", "🌺 Hibiscus", "💡 Guirlande"), 0, 3)
+        toggle(cSuFrame, "Brise & décor suivent l'inclinaison", "tilt_snow", true)
+        slider(cSuFrame, "Sensibilité à l'inclinaison", "tilt_sens", 60, 100) { "$it %" }
+        choiceGrid(cSuFrame, "battery_saver_mode", arrayOf("Auto (système)", "Toujours actif", "Désactivé"), 0, 3)
+
+        // ================= AUTOMNE =================
+
+        val cAuDecor = card(col, "au_decor", "au_ambiance", "🍁 Décor & ciel d'automne", "automne erables foret cottage pont vignoble citrouilles soleil nuages brume")
+        note(cAuDecor, "Choisis un décor automnal : la lumière dorée, la brume, la lune et les fenêtres illuminées suivent l'heure réelle ou simulée.")
+        choiceGrid(cAuDecor, "autumn_scene", arrayOf("🍁 Érables", "🌲 Forêt", "🏡 Cottage", "🌉 Pont", "🍇 Vignoble", "🎃 Citrouilles"), 0, 3)
+        toggle(cAuDecor, "Le ciel suit l'heure réelle", "cycle_on", true)
+        toggle(cAuDecor, "🌙 Mode nuit (yeux du hibou allumés)", "autumn_night_on", false)
+        toggle(cAuDecor, "🕒 Cycle jour/nuit à heure réelle", "autumn_realtime_on", false)
+        slider(cAuDecor, "Heure simulée (pour tester)", "sim_hour", 0, 24) { if (it == 0) "heure réelle" else "${it - 1} h" }
+        toggle(cAuDecor, "Rayons dorés de fin d'après-midi", "autumn_sunbeams_on", true)
+        toggle(cAuDecor, "Nuages d'automne", "autumn_clouds_on", true)
+        toggle(cAuDecor, "Brume matinale & nappes de brouillard", "autumn_mist_on", true)
+        slider(cAuDecor, "Assombrir la photo", "dim", 30, 80) { "$it %" }
+
+        val cAuWeather = card(col, "au_weather", "au_ambiance", "🌧️ Pluie, vent & Halloween", "automne pluie vent halloween lune citrouille flaque")
+        toggle(cAuWeather, "Pluie fine d'automne & flaques", "autumn_rain_on", false)
+        slider(cAuWeather, "Intensité de la pluie", "autumn_rain_intensity", 35, 100) { "$it %" }
+        slider(cAuWeather, "Force du vent d'automne", "autumn_wind", 35, 100) { "$it %" }
+        toggle(cAuWeather, "🎃 Mode Halloween (lune & citrouilles)", "autumn_halloween_on", false)
+
+        val cAuSquirrels = card(col, "au_squirrels", "au_persos", "🐿️ Écureuils", "automne ecureuil gland")
+        toggle(cAuSquirrels, "Activer les écureuils", "autumn_squirrels_on", true)
+        sliderRange(cAuSquirrels, "Nombre d'écureuils", "autumn_squirrel_count", 1, 1, 4) { "$it" }
+
+        val cAuHedgehogs = card(col, "au_hedgehogs", "au_persos", "🦔 Hérissons", "automne herisson")
+        toggle(cAuHedgehogs, "Activer les hérissons (attrapables)", "autumn_hedgehogs_on", true)
+        sliderRange(cAuHedgehogs, "Nombre de hérissons", "autumn_hedgehog_count", 1, 1, 3) { "$it" }
+
+        val cAuWalkers = card(col, "au_walkers", "au_persos", "🚶 Promeneurs", "automne promeneur rateler champignon lanterne parapluie")
+        toggle(cAuWalkers, "Activer les promeneurs", "autumn_walkers_on", true)
+        sliderRange(cAuWalkers, "Nombre de promeneurs", "autumn_walker_count", 1, 1, 3) { "$it" }
+        choiceGrid(cAuWalkers, "autumn_walker_mode", arrayOf("Râteler", "Champignons", "Lanternes", "Parapluie", "Au hasard"), 4, 3)
+
+        val cAuFox = card(col, "au_fox", "au_persos", "🦊 Renard roux", "automne renard")
+        toggle(cAuFox, "Activer le renard roux", "autumn_foxes_on", true)
+
+        val cAuOwl = card(col, "au_owl", "au_persos", "🦉 Hibou perché", "automne hibou")
+        toggle(cAuOwl, "Activer le hibou", "autumn_owls_on", true)
+
+        val cAuBirds = card(col, "au_birds", "au_persos", "🪿 Oies migratrices", "automne oies migration")
+        toggle(cAuBirds, "Activer les oies en V", "autumn_birds_on", true)
+        choiceGrid(cAuBirds, "autumn_bird_freq", arrayOf("Calme", "Normal", "Animé"), 0, 3)
+
+        val cAuBats = card(col, "au_bats", "au_persos", "🦇 Chauves-souris", "automne chauve souris")
+        toggle(cAuBats, "Activer les chauves-souris", "autumn_bats_on", true)
+
+        val cAuZombies = card(col, "au_zombies", "au_persos", "🧟 Zombies", "automne zombie zombies monstre peur halloween")
+        toggle(cAuZombies, "Activer les zombies (chassent & effraient)", "autumn_zombies_on", true)
+        sliderRange(cAuZombies, "Nombre de zombies", "autumn_zombie_count", 1, 1, 4) { "$it" }
+
+        val cAuSweeper = card(col, "au_sweeper", "au_persos", "🚜 Ramasseuse de feuilles", "automne ramasseuse aspirateur balayeuse feuilles machine")
+        toggle(cAuSweeper, "Activer la ramasseuse de feuilles", "autumn_sweeper_on", true)
+        sliderRange(cAuSweeper, "Vitesse de la machine", "autumn_sweeper_speed", 38, 5, 100) { "$it %" }
+
+        val cAuAct = card(col, "au_actions", "au_persos", "✨ Actions en direct", "automne rafale feuilles oies renard halloween ramasseuse")
+        button(cAuAct, "🚜 Passer la ramasseuse", Color.parseColor("#C62828")) {
+            prefs.edit().putLong("call_autumn_sweeper", System.currentTimeMillis()).apply()
+            Toast.makeText(this, "La ramasseuse démarre !", Toast.LENGTH_SHORT).show()
+        }
+        button(cAuAct, "🍁 Rafale de feuilles", Color.parseColor("#C62828")) {
+            prefs.edit().putLong("call_autumn_gust", System.currentTimeMillis()).apply()
+            Toast.makeText(this, "Rafale de feuilles déclenchée !", Toast.LENGTH_SHORT).show()
+        }
+        button(cAuAct, "🪿 Envol d'oies migratrices", Color.parseColor("#2E7D32")) {
+            prefs.edit().putLong("call_autumn_geese", System.currentTimeMillis()).apply()
+            Toast.makeText(this, "Volée d'oies en migration !", Toast.LENGTH_SHORT).show()
+        }
+        button(cAuAct, "🦊 Trot du renard", Color.parseColor("#37474F")) {
+            prefs.edit().putLong("call_autumn_fox", System.currentTimeMillis()).apply()
+            Toast.makeText(this, "Le renard accélère le pas !", Toast.LENGTH_SHORT).show()
+        }
+        button(cAuAct, "🎃 Frisson d'Halloween", Color.parseColor("#C62828")) {
+            prefs.edit().putLong("call_autumn_halloween", System.currentTimeMillis()).apply()
+            Toast.makeText(this, "Frisson d'Halloween !", Toast.LENGTH_SHORT).show()
+        }
+
+        val cAuLeaves = card(col, "au_leaves", "au_effets", "🍂 Feuilles tourbillonnantes & tapis", "automne feuilles erable dorees pourpres glands tapis")
+        toggle(cAuLeaves, "Chute de feuilles d'automne", "autumn_leaves_on", true)
+        choiceGrid(cAuLeaves, "autumn_leaf_style", arrayOf("🍁 Érables", "🍂 Mixtes", "🟡 Dorées", "🔴 Pourpres", "🌰 Glands"), 0, 3)
+        slider(cAuLeaves, "Densité des feuilles", "autumn_leaf_density", 30, 100) { "$it %" }
+        sliderRange(cAuLeaves, "Taille des feuilles", "autumn_leaf_size", 48, 20, 100) { "$it %" }
+        toggle(cAuLeaves, "Tapis de feuilles au sol", "autumn_leaf_accum", true)
+
+        val cAuProps = card(col, "au_props", "au_effets", "💧 Pluie sur la vitre, champignons & braises", "automne gouttes vitre champignon gland braises")
+        toggle(cAuProps, "Gouttes ruisselantes sur l'écran", "autumn_glass_drops_on", false)
+        toggle(cAuProps, "Champignons & glands (tactiles)", "autumn_mushrooms_on", true)
+        toggle(cAuProps, "Braises dorées flottantes", "autumn_embers_on", false)
+
+        val cAuFrame = card(col, "au_frame", "au_effets", "🍁 Cadre d'automne, inclinaison & batterie", "automne branche erable chene guirlande inclinaison batterie")
+        toggle(cAuFrame, "Branches / guirlande en haut d'écran", "autumn_frame_on", true)
+        choiceGrid(cAuFrame, "autumn_frame_style", arrayOf("🍁 Érable", "🌰 Chêne", "🎃 Guirlande"), 0, 3)
+        toggle(cAuFrame, "Feuilles & branches suivent l'inclinaison", "tilt_snow", true)
+        slider(cAuFrame, "Sensibilité à l'inclinaison", "tilt_sens", 60, 100) { "$it %" }
+        choiceGrid(cAuFrame, "battery_saver_mode", arrayOf("Auto (système)", "Toujours actif", "Désactivé"), 0, 3)
 
         refreshVisibility()
 

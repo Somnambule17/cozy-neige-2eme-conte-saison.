@@ -16,6 +16,9 @@ import {
   ELF_SPECS,
 } from './characterStyles';
 import { CozyAudio } from './CozyAudio';
+import { SpringEngine } from './SpringEngine';
+import { SummerEngine } from './SummerEngine';
+import { AutumnEngine } from './AutumnEngine';
 import type { WeatherCondition } from './WeatherService';
 import {
   BuiltScene,
@@ -939,6 +942,10 @@ export class SnowEngine {
   private builtScene: BuiltScene | null = null;
   private tintedSceneCanvas: HTMLCanvasElement | null = null;
   private lastTintedMulKey = '';
+  private season: 'hiver' | 'printemps' | 'ete' | 'automne' = 'hiver';
+  private springEngine = new SpringEngine();
+  private summerEngine = new SummerEngine();
+  private autumnEngine = new AutumnEngine();
   private cycleOn = true;
   private simHour = 0;
   private hourNow = 23;
@@ -1307,6 +1314,20 @@ export class SnowEngine {
     call_elves: 0,
     call_shake: 0,
     call_nye_show: 0,
+    call_spring_gardeners: 0,
+    call_spring_butterflies: 0,
+    call_spring_birds: 0,
+    call_spring_gust: 0,
+    call_spring_mower: 0,
+    call_summer_dolphins: 0,
+    call_summer_fireworks: 0,
+    call_summer_ball: 0,
+    call_summer_meteors: 0,
+    call_autumn_gust: 0,
+    call_autumn_geese: 0,
+    call_autumn_fox: 0,
+    call_autumn_halloween: 0,
+    call_autumn_sweeper: 0,
   };
 
   // Sprites loaded from /assets/
@@ -1463,6 +1484,9 @@ export class SnowEngine {
     this.snowmanX = this.w * 0.22;
 
     this.applySettings(this.settings);
+    this.springEngine.resize(width, height);
+    this.summerEngine.resize(width, height);
+    this.autumnEngine.resize(width, height);
     this.ensureScene();
     this.updateTime();
   }
@@ -1472,6 +1496,14 @@ export class SnowEngine {
     if (this.w === 0 || this.h === 0) return;
 
     const sp = this.settings;
+    this.season =
+      sp.season === 'printemps' || sp.season === 'ete' || sp.season === 'automne'
+        ? sp.season
+        : 'hiver';
+    this.springEngine.applySettings(sp);
+    this.summerEngine.applySettings(sp);
+    this.autumnEngine.applySettings(sp);
+
     this.auroraOn = Boolean(sp.aurora_on ?? true);
     this.auroraColor = Math.max(0, Math.min(9, Math.floor(Number(sp.aurora_color ?? 0) || 0)));
     this.snowOn = sp.snow_on;
@@ -1727,12 +1759,18 @@ export class SnowEngine {
       this.bgImg = null;
       this.loadedBgUrl = null;
       this.bgLuma = 0;
+      this.springEngine.setBgImage(null);
+      this.summerEngine.setBgImage(null);
+      this.autumnEngine.setBgImage(null);
     } else if (sp.bgDataUrl !== this.loadedBgUrl) {
       this.loadedBgUrl = sp.bgDataUrl;
       const img = new Image();
       img.onload = () => {
         this.bgImg = img;
         this.computeBgLuma(img);
+        this.springEngine.setBgImage(img);
+        this.summerEngine.setBgImage(img);
+        this.autumnEngine.setBgImage(img);
       };
       img.src = sp.bgDataUrl;
     }
@@ -1804,11 +1842,70 @@ export class SnowEngine {
       this.seenTriggers.call_nye_show = triggers.call_nye_show;
       this.startNyeShow(false);
     }
+    if (triggers.call_spring_gardeners !== this.seenTriggers.call_spring_gardeners) {
+      this.seenTriggers.call_spring_gardeners = triggers.call_spring_gardeners;
+      this.springEngine.triggerGardeners();
+    }
+    if (triggers.call_spring_butterflies !== this.seenTriggers.call_spring_butterflies) {
+      this.seenTriggers.call_spring_butterflies = triggers.call_spring_butterflies;
+      this.springEngine.triggerButterflyBurst();
+    }
+    if (triggers.call_spring_birds !== this.seenTriggers.call_spring_birds) {
+      this.seenTriggers.call_spring_birds = triggers.call_spring_birds;
+      this.springEngine.triggerBirdFlock();
+    }
+    if (triggers.call_spring_gust !== this.seenTriggers.call_spring_gust) {
+      this.seenTriggers.call_spring_gust = triggers.call_spring_gust;
+      this.springEngine.triggerPetalGust();
+    }
+    if (triggers.call_spring_mower !== this.seenTriggers.call_spring_mower) {
+      this.seenTriggers.call_spring_mower = triggers.call_spring_mower;
+      this.springEngine.triggerLawnMower();
+    }
+    if (triggers.call_summer_dolphins !== this.seenTriggers.call_summer_dolphins) {
+      this.seenTriggers.call_summer_dolphins = triggers.call_summer_dolphins;
+      this.summerEngine.triggerDolphins();
+    }
+    if (triggers.call_summer_fireworks !== this.seenTriggers.call_summer_fireworks) {
+      this.seenTriggers.call_summer_fireworks = triggers.call_summer_fireworks;
+      this.summerEngine.triggerFireworks();
+    }
+    if (triggers.call_summer_ball !== this.seenTriggers.call_summer_ball) {
+      this.seenTriggers.call_summer_ball = triggers.call_summer_ball;
+      this.summerEngine.triggerBeachBall();
+    }
+    if (triggers.call_summer_meteors !== this.seenTriggers.call_summer_meteors) {
+      this.seenTriggers.call_summer_meteors = triggers.call_summer_meteors;
+      this.summerEngine.triggerMeteors();
+    }
+    if (triggers.call_autumn_gust !== this.seenTriggers.call_autumn_gust) {
+      this.seenTriggers.call_autumn_gust = triggers.call_autumn_gust;
+      this.autumnEngine.triggerLeafGust();
+    }
+    if (triggers.call_autumn_geese !== this.seenTriggers.call_autumn_geese) {
+      this.seenTriggers.call_autumn_geese = triggers.call_autumn_geese;
+      this.autumnEngine.triggerGeeseFlock();
+    }
+    if (triggers.call_autumn_fox !== this.seenTriggers.call_autumn_fox) {
+      this.seenTriggers.call_autumn_fox = triggers.call_autumn_fox;
+      this.autumnEngine.triggerFoxLeap();
+    }
+    if (triggers.call_autumn_halloween !== this.seenTriggers.call_autumn_halloween) {
+      this.seenTriggers.call_autumn_halloween = triggers.call_autumn_halloween;
+      this.autumnEngine.triggerHalloweenSpook();
+    }
+    if (triggers.call_autumn_sweeper !== this.seenTriggers.call_autumn_sweeper) {
+      this.seenTriggers.call_autumn_sweeper = triggers.call_autumn_sweeper;
+      this.autumnEngine.triggerLeafSweeper();
+    }
   }
 
   public setBatterySaverActive(active: boolean) {
     if (this.batterySaverActive === active) return;
     this.batterySaverActive = active;
+    this.springEngine.setBatterySaver(active);
+    this.summerEngine.setBatterySaver(active);
+    this.autumnEngine.setBatterySaver(active);
     if (this.w > 0 && this.h > 0) {
       const base = Math.max(60, Math.min(220, Math.floor((this.w * this.h) / (3500 * this.d * this.d))));
       const saverScale = active ? 0.45 : 1;
@@ -1833,6 +1930,9 @@ export class SnowEngine {
 
   public setDeviceTilt(rawTilt: number) {
     this.tiltRaw = Math.max(-1, Math.min(1, rawTilt));
+    this.springEngine.setDeviceTilt(this.tiltRaw);
+    this.summerEngine.setDeviceTilt(this.tiltRaw);
+    this.autumnEngine.setDeviceTilt(this.tiltRaw);
   }
 
   public triggerShake() {
@@ -1929,6 +2029,18 @@ export class SnowEngine {
     this.touchActive = true;
     this.touchX = x;
     this.touchY = y;
+    if (this.season === 'printemps') {
+      this.springEngine.pointerDown(x, y);
+      return;
+    }
+    if (this.season === 'ete') {
+      this.summerEngine.pointerDown(x, y);
+      return;
+    }
+    if (this.season === 'automne') {
+      this.autumnEngine.pointerDown(x, y);
+      return;
+    }
     this.tapStalactite(x, y);
 
     // Check if grabbing the snowman to drag freely anywhere on screen
@@ -2214,6 +2326,18 @@ export class SnowEngine {
   public pointerMove(x: number, y: number) {
     this.touchX = x;
     this.touchY = y;
+    if (this.season === 'printemps') {
+      if (this.touchActive) this.springEngine.pointerMove(x, y);
+      return;
+    }
+    if (this.season === 'ete') {
+      if (this.touchActive) this.summerEngine.pointerMove(x, y);
+      return;
+    }
+    if (this.season === 'automne') {
+      if (this.touchActive) this.autumnEngine.pointerMove(x, y);
+      return;
+    }
     if (!this.touchActive) return;
 
     if (this.draggingChairRider) {
@@ -2384,6 +2508,18 @@ export class SnowEngine {
 
   public pointerUp() {
     this.touchActive = false;
+    if (this.season === 'printemps') {
+      this.springEngine.pointerUp();
+      return;
+    }
+    if (this.season === 'ete') {
+      this.summerEngine.pointerUp();
+      return;
+    }
+    if (this.season === 'automne') {
+      this.autumnEngine.pointerUp();
+      return;
+    }
     if (this.draggingChairRider) {
       const dr = this.draggingChairRider;
       this.draggingChairRider = null;
@@ -7992,6 +8128,20 @@ export class SnowEngine {
     const dt = this.smoothDt;
     this.t += dt;
 
+    if (this.season === 'printemps') {
+      this.springEngine.step(dt);
+      return;
+    }
+    if (this.season === 'ete') {
+      this.summerEngine.step(dt);
+      return;
+    }
+    if (this.season === 'automne') {
+      this.autumnEngine.step(dt);
+      return;
+    }
+
+
     this.updateElves(dt);
     this.updateChairlift(dt);
     this.updateIcicles(dt);
@@ -9113,6 +9263,20 @@ export class SnowEngine {
 
   public render(c: CanvasRenderingContext2D) {
     if (this.w === 0 || this.h === 0) return;
+
+    if (this.season === 'printemps') {
+      this.springEngine.render(c);
+      return;
+    }
+    if (this.season === 'ete') {
+      this.summerEngine.render(c);
+      return;
+    }
+    if (this.season === 'automne') {
+      this.autumnEngine.render(c);
+      return;
+    }
+
 
     const shaking = this.screenShake > 0.01;
     if (shaking) {

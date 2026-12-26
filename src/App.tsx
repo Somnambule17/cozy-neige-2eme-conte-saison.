@@ -73,6 +73,108 @@ function loadInitialSettings(): CozySettings {
     merged.event_auto_nye = Boolean(merged.event_auto_nye ?? DEFAULT_SETTINGS.event_auto_nye);
     merged.battery_saver_mode = Math.max(0, Math.min(2, Math.floor(Number(merged.battery_saver_mode ?? DEFAULT_SETTINGS.battery_saver_mode) || 0)));
     merged.battery_saver_threshold = Math.max(10, Math.min(50, Math.round(Number(merged.battery_saver_threshold ?? DEFAULT_SETTINGS.battery_saver_threshold) || 20)));
+    merged.season =
+      merged.season === 'printemps' ||
+      merged.season === 'ete' ||
+      merged.season === 'automne' ||
+      merged.season === 'hiver'
+        ? merged.season
+        : 'hiver';
+    merged.spring_scene = Math.max(0, Math.min(5, Math.floor(Number(merged.spring_scene ?? DEFAULT_SETTINGS.spring_scene) || 0)));
+    merged.spring_sunbeams_on = Boolean(merged.spring_sunbeams_on ?? DEFAULT_SETTINGS.spring_sunbeams_on);
+    merged.spring_clouds_on = Boolean(merged.spring_clouds_on ?? DEFAULT_SETTINGS.spring_clouds_on);
+    merged.spring_rainbow_on = Boolean(merged.spring_rainbow_on ?? DEFAULT_SETTINGS.spring_rainbow_on);
+    merged.spring_rain_on = Boolean(merged.spring_rain_on ?? DEFAULT_SETTINGS.spring_rain_on);
+    merged.spring_rain_intensity = Math.max(0, Math.min(100, Math.round(Number(merged.spring_rain_intensity ?? DEFAULT_SETTINGS.spring_rain_intensity) || 0)));
+    merged.spring_wind = Math.max(0, Math.min(100, Math.round(Number(merged.spring_wind ?? DEFAULT_SETTINGS.spring_wind) || 0)));
+    merged.spring_pollen_on = Boolean(merged.spring_pollen_on ?? DEFAULT_SETTINGS.spring_pollen_on);
+    merged.spring_rabbits_on = Boolean(merged.spring_rabbits_on ?? DEFAULT_SETTINGS.spring_rabbits_on);
+    merged.spring_rabbit_count = Math.max(1, Math.min(5, Math.floor(Number(merged.spring_rabbit_count ?? DEFAULT_SETTINGS.spring_rabbit_count) || 2)));
+    merged.spring_rabbit_style = Math.max(0, Math.min(4, Math.floor(Number(merged.spring_rabbit_style ?? DEFAULT_SETTINGS.spring_rabbit_style) || 0)));
+    merged.spring_gardeners_on = Boolean(merged.spring_gardeners_on ?? DEFAULT_SETTINGS.spring_gardeners_on);
+    merged.spring_gardener_mode = Math.max(0, Math.min(4, Math.floor(Number(merged.spring_gardener_mode ?? DEFAULT_SETTINGS.spring_gardener_mode) || 0)));
+    merged.spring_gardener_count = Math.max(1, Math.min(3, Math.floor(Number(merged.spring_gardener_count ?? DEFAULT_SETTINGS.spring_gardener_count) || 2)));
+    merged.spring_butterflies_on = Boolean(merged.spring_butterflies_on ?? DEFAULT_SETTINGS.spring_butterflies_on);
+    merged.spring_butterfly_count = Math.max(2, Math.min(16, Math.floor(Number(merged.spring_butterfly_count ?? DEFAULT_SETTINGS.spring_butterfly_count) || 8)));
+    merged.spring_bees_on = Boolean(merged.spring_bees_on ?? DEFAULT_SETTINGS.spring_bees_on);
+    merged.spring_bee_count = Math.max(1, Math.min(10, Math.floor(Number(merged.spring_bee_count ?? DEFAULT_SETTINGS.spring_bee_count) || 4)));
+    merged.spring_ladybugs_on = Boolean(merged.spring_ladybugs_on ?? DEFAULT_SETTINGS.spring_ladybugs_on);
+    merged.spring_birds_on = Boolean(merged.spring_birds_on ?? DEFAULT_SETTINGS.spring_birds_on);
+    merged.spring_bird_freq = Math.max(0, Math.min(2, Math.floor(Number(merged.spring_bird_freq ?? DEFAULT_SETTINGS.spring_bird_freq) || 0)));
+    merged.spring_ducks_on = Boolean(merged.spring_ducks_on ?? DEFAULT_SETTINGS.spring_ducks_on);
+    merged.spring_frogs_on = Boolean(merged.spring_frogs_on ?? DEFAULT_SETTINGS.spring_frogs_on);
+    merged.spring_kites_on = Boolean(merged.spring_kites_on ?? DEFAULT_SETTINGS.spring_kites_on);
+    merged.spring_petals_on = Boolean(merged.spring_petals_on ?? DEFAULT_SETTINGS.spring_petals_on);
+    merged.spring_petal_style = Math.max(0, Math.min(4, Math.floor(Number(merged.spring_petal_style ?? DEFAULT_SETTINGS.spring_petal_style) || 0)));
+    merged.spring_petal_density = Math.max(0, Math.min(100, Math.round(Number(merged.spring_petal_density ?? DEFAULT_SETTINGS.spring_petal_density) || 0)));
+    merged.spring_petal_size = Math.max(0, Math.min(100, Math.round(Number(merged.spring_petal_size ?? DEFAULT_SETTINGS.spring_petal_size) || 0)));
+    merged.spring_petal_accum = Boolean(merged.spring_petal_accum ?? DEFAULT_SETTINGS.spring_petal_accum);
+    merged.spring_dandelions_on = Boolean(merged.spring_dandelions_on ?? DEFAULT_SETTINGS.spring_dandelions_on);
+    merged.spring_vines_on = Boolean(merged.spring_vines_on ?? DEFAULT_SETTINGS.spring_vines_on);
+    merged.spring_vine_style = Math.max(0, Math.min(2, Math.floor(Number(merged.spring_vine_style ?? DEFAULT_SETTINGS.spring_vine_style) || 0)));
+    merged.spring_dew_on = Boolean(merged.spring_dew_on ?? DEFAULT_SETTINGS.spring_dew_on);
+    merged.spring_flowers_interactive = Boolean(merged.spring_flowers_interactive ?? DEFAULT_SETTINGS.spring_flowers_interactive);
+    merged.spring_bubbles_on = Boolean(merged.spring_bubbles_on ?? DEFAULT_SETTINGS.spring_bubbles_on);
+    merged.summer_scene = Math.max(0, Math.min(5, Math.floor(Number(merged.summer_scene ?? DEFAULT_SETTINGS.summer_scene) || 0)));
+    merged.summer_sunbeams_on = Boolean(merged.summer_sunbeams_on ?? DEFAULT_SETTINGS.summer_sunbeams_on);
+    merged.summer_clouds_on = Boolean(merged.summer_clouds_on ?? DEFAULT_SETTINGS.summer_clouds_on);
+    merged.summer_waves_on = Boolean(merged.summer_waves_on ?? DEFAULT_SETTINGS.summer_waves_on);
+    merged.summer_heat_shimmer_on = Boolean(merged.summer_heat_shimmer_on ?? DEFAULT_SETTINGS.summer_heat_shimmer_on);
+    merged.summer_storm_on = Boolean(merged.summer_storm_on ?? DEFAULT_SETTINGS.summer_storm_on);
+    merged.summer_wind = Math.max(0, Math.min(100, Math.round(Number(merged.summer_wind ?? DEFAULT_SETTINGS.summer_wind) || 0)));
+    merged.summer_characters_on = Boolean(merged.summer_characters_on ?? DEFAULT_SETTINGS.summer_characters_on);
+    merged.summer_character_count = Math.max(1, Math.min(4, Math.floor(Number(merged.summer_character_count ?? DEFAULT_SETTINGS.summer_character_count) || 2)));
+    merged.summer_character_mode = Math.max(0, Math.min(4, Math.floor(Number(merged.summer_character_mode ?? DEFAULT_SETTINGS.summer_character_mode) || 0)));
+    merged.summer_crabs_on = Boolean(merged.summer_crabs_on ?? DEFAULT_SETTINGS.summer_crabs_on);
+    merged.summer_crab_count = Math.max(1, Math.min(5, Math.floor(Number(merged.summer_crab_count ?? DEFAULT_SETTINGS.summer_crab_count) || 2)));
+    merged.summer_crab_style = Math.max(0, Math.min(3, Math.floor(Number(merged.summer_crab_style ?? DEFAULT_SETTINGS.summer_crab_style) || 0)));
+    merged.summer_birds_on = Boolean(merged.summer_birds_on ?? DEFAULT_SETTINGS.summer_birds_on);
+    merged.summer_bird_freq = Math.max(0, Math.min(2, Math.floor(Number(merged.summer_bird_freq ?? DEFAULT_SETTINGS.summer_bird_freq) || 0)));
+    merged.summer_dolphins_on = Boolean(merged.summer_dolphins_on ?? DEFAULT_SETTINGS.summer_dolphins_on);
+    merged.summer_boats_on = Boolean(merged.summer_boats_on ?? DEFAULT_SETTINGS.summer_boats_on);
+    merged.summer_dragonflies_on = Boolean(merged.summer_dragonflies_on ?? DEFAULT_SETTINGS.summer_dragonflies_on);
+    merged.summer_dragonfly_count = Math.max(1, Math.min(8, Math.floor(Number(merged.summer_dragonfly_count ?? DEFAULT_SETTINGS.summer_dragonfly_count) || 4)));
+    merged.summer_cicadas_on = Boolean(merged.summer_cicadas_on ?? DEFAULT_SETTINGS.summer_cicadas_on);
+    merged.summer_fireflies_on = Boolean(merged.summer_fireflies_on ?? DEFAULT_SETTINGS.summer_fireflies_on);
+    merged.summer_firefly_density = Math.max(0, Math.min(100, Math.round(Number(merged.summer_firefly_density ?? DEFAULT_SETTINGS.summer_firefly_density) || 0)));
+    merged.summer_meteors_on = Boolean(merged.summer_meteors_on ?? DEFAULT_SETTINGS.summer_meteors_on);
+    merged.summer_meteor_freq = Math.max(0, Math.min(2, Math.floor(Number(merged.summer_meteor_freq ?? DEFAULT_SETTINGS.summer_meteor_freq) || 0)));
+    merged.summer_fireworks_on = Boolean(merged.summer_fireworks_on ?? DEFAULT_SETTINGS.summer_fireworks_on);
+    merged.summer_sparkles_on = Boolean(merged.summer_sparkles_on ?? DEFAULT_SETTINGS.summer_sparkles_on);
+    merged.summer_lanterns_on = Boolean(merged.summer_lanterns_on ?? DEFAULT_SETTINGS.summer_lanterns_on);
+    merged.summer_shells_on = Boolean(merged.summer_shells_on ?? DEFAULT_SETTINGS.summer_shells_on);
+    merged.summer_frame_on = Boolean(merged.summer_frame_on ?? DEFAULT_SETTINGS.summer_frame_on);
+    merged.summer_frame_style = Math.max(0, Math.min(2, Math.floor(Number(merged.summer_frame_style ?? DEFAULT_SETTINGS.summer_frame_style) || 0)));
+    merged.autumn_scene = Math.max(0, Math.min(5, Math.floor(Number(merged.autumn_scene ?? DEFAULT_SETTINGS.autumn_scene) || 0)));
+    merged.autumn_sunbeams_on = Boolean(merged.autumn_sunbeams_on ?? DEFAULT_SETTINGS.autumn_sunbeams_on);
+    merged.autumn_clouds_on = Boolean(merged.autumn_clouds_on ?? DEFAULT_SETTINGS.autumn_clouds_on);
+    merged.autumn_mist_on = Boolean(merged.autumn_mist_on ?? DEFAULT_SETTINGS.autumn_mist_on);
+    merged.autumn_rain_on = Boolean(merged.autumn_rain_on ?? DEFAULT_SETTINGS.autumn_rain_on);
+    merged.autumn_rain_intensity = Math.max(0, Math.min(100, Math.round(Number(merged.autumn_rain_intensity ?? DEFAULT_SETTINGS.autumn_rain_intensity) || 0)));
+    merged.autumn_wind = Math.max(0, Math.min(100, Math.round(Number(merged.autumn_wind ?? DEFAULT_SETTINGS.autumn_wind) || 0)));
+    merged.autumn_halloween_on = Boolean(merged.autumn_halloween_on ?? DEFAULT_SETTINGS.autumn_halloween_on);
+    merged.autumn_squirrels_on = Boolean(merged.autumn_squirrels_on ?? DEFAULT_SETTINGS.autumn_squirrels_on);
+    merged.autumn_squirrel_count = Math.max(1, Math.min(4, Math.floor(Number(merged.autumn_squirrel_count ?? DEFAULT_SETTINGS.autumn_squirrel_count) || 2)));
+    merged.autumn_hedgehogs_on = Boolean(merged.autumn_hedgehogs_on ?? DEFAULT_SETTINGS.autumn_hedgehogs_on);
+    merged.autumn_hedgehog_count = Math.max(1, Math.min(3, Math.floor(Number(merged.autumn_hedgehog_count ?? DEFAULT_SETTINGS.autumn_hedgehog_count) || 2)));
+    merged.autumn_walkers_on = Boolean(merged.autumn_walkers_on ?? DEFAULT_SETTINGS.autumn_walkers_on);
+    merged.autumn_walker_count = Math.max(1, Math.min(3, Math.floor(Number(merged.autumn_walker_count ?? DEFAULT_SETTINGS.autumn_walker_count) || 2)));
+    merged.autumn_walker_mode = Math.max(0, Math.min(4, Math.floor(Number(merged.autumn_walker_mode ?? DEFAULT_SETTINGS.autumn_walker_mode) || 0)));
+    merged.autumn_birds_on = Boolean(merged.autumn_birds_on ?? DEFAULT_SETTINGS.autumn_birds_on);
+    merged.autumn_bird_freq = Math.max(0, Math.min(2, Math.floor(Number(merged.autumn_bird_freq ?? DEFAULT_SETTINGS.autumn_bird_freq) || 0)));
+    merged.autumn_foxes_on = Boolean(merged.autumn_foxes_on ?? DEFAULT_SETTINGS.autumn_foxes_on);
+    merged.autumn_owls_on = Boolean(merged.autumn_owls_on ?? DEFAULT_SETTINGS.autumn_owls_on);
+    merged.autumn_bats_on = Boolean(merged.autumn_bats_on ?? DEFAULT_SETTINGS.autumn_bats_on);
+    merged.autumn_leaves_on = Boolean(merged.autumn_leaves_on ?? DEFAULT_SETTINGS.autumn_leaves_on);
+    merged.autumn_leaf_style = Math.max(0, Math.min(4, Math.floor(Number(merged.autumn_leaf_style ?? DEFAULT_SETTINGS.autumn_leaf_style) || 0)));
+    merged.autumn_leaf_density = Math.max(0, Math.min(100, Math.round(Number(merged.autumn_leaf_density ?? DEFAULT_SETTINGS.autumn_leaf_density) || 0)));
+    merged.autumn_leaf_size = Math.max(0, Math.min(100, Math.round(Number(merged.autumn_leaf_size ?? DEFAULT_SETTINGS.autumn_leaf_size) || 0)));
+    merged.autumn_leaf_accum = Boolean(merged.autumn_leaf_accum ?? DEFAULT_SETTINGS.autumn_leaf_accum);
+    merged.autumn_glass_drops_on = Boolean(merged.autumn_glass_drops_on ?? DEFAULT_SETTINGS.autumn_glass_drops_on);
+    merged.autumn_mushrooms_on = Boolean(merged.autumn_mushrooms_on ?? DEFAULT_SETTINGS.autumn_mushrooms_on);
+    merged.autumn_embers_on = Boolean(merged.autumn_embers_on ?? DEFAULT_SETTINGS.autumn_embers_on);
+    merged.autumn_frame_on = Boolean(merged.autumn_frame_on ?? DEFAULT_SETTINGS.autumn_frame_on);
+    merged.autumn_frame_style = Math.max(0, Math.min(2, Math.floor(Number(merged.autumn_frame_style ?? DEFAULT_SETTINGS.autumn_frame_style) || 0)));
     if (!Array.isArray(merged.stars_colors) || merged.stars_colors.length === 0) {
       merged.stars_colors = [...DEFAULT_SETTINGS.stars_colors];
     }
@@ -93,6 +195,20 @@ export default function App() {
     call_elves: 0,
     call_shake: 0,
     call_nye_show: 0,
+    call_spring_gardeners: 0,
+    call_spring_butterflies: 0,
+    call_spring_birds: 0,
+    call_spring_gust: 0,
+    call_spring_mower: 0,
+    call_summer_dolphins: 0,
+    call_summer_fireworks: 0,
+    call_summer_ball: 0,
+    call_summer_meteors: 0,
+    call_autumn_gust: 0,
+    call_autumn_geese: 0,
+    call_autumn_fox: 0,
+    call_autumn_halloween: 0,
+    call_autumn_sweeper: 0,
   });
   const [batteryStatus, setBatteryStatus] = useState<{
     supported: boolean;

@@ -1300,6 +1300,10 @@ class SnowWallpaperService : WallpaperService() {
         private var builtW = 0
         private var builtH = 0
         private var sceneBmp: Bitmap? = null
+        private var season = "hiver"
+        private val springEngine = SpringEngine()
+        private val summerEngine = SummerEngine()
+        private val autumnEngine = AutumnEngine()
         private var cycleOn = false
         private var simHour = 0
         private var hourNow = 23f
@@ -2179,13 +2183,21 @@ class SnowWallpaperService : WallpaperService() {
                 when (event.sensor.type) {
                     Sensor.TYPE_GRAVITY -> {
                         tiltRaw = (-ax / 9.81f).coerceIn(-1f, 1f)
+                        springEngine.setDeviceTilt(tiltRaw)
+                        summerEngine.setDeviceTilt(tiltRaw)
+                        autumnEngine.setDeviceTilt(tiltRaw)
                     }
                     Sensor.TYPE_LINEAR_ACCELERATION -> {
                         checkShake(sqrt(ax * ax + ay * ay + az * az), event.timestamp)
                     }
                     Sensor.TYPE_ACCELEROMETER -> {
                         gxFilt += (ax - gxFilt) * 0.1f
-                        if (gravSensor == null) tiltRaw = (-gxFilt / 9.81f).coerceIn(-1f, 1f)
+                        if (gravSensor == null) {
+                            tiltRaw = (-gxFilt / 9.81f).coerceIn(-1f, 1f)
+                            springEngine.setDeviceTilt(tiltRaw)
+                            summerEngine.setDeviceTilt(tiltRaw)
+                            autumnEngine.setDeviceTilt(tiltRaw)
+                        }
                         if (linearSensor == null) {
                             checkShake(abs(sqrt(ax * ax + ay * ay + az * az) - 9.81f), event.timestamp)
                         }
@@ -2241,6 +2253,9 @@ class SnowWallpaperService : WallpaperService() {
             snowmanInit = false
             snowmanX = w * 0.22f
             loadSettings()
+            springEngine.resize(width, height)
+            summerEngine.resize(width, height)
+            autumnEngine.resize(width, height)
             bgStamp = -1L
             loadBackground()
             ensureScene()
@@ -2371,6 +2386,18 @@ class SnowWallpaperService : WallpaperService() {
                             showWeatherPopupOverIcons()
                             return
                         }
+                    }
+                    if (season == "printemps") {
+                        springEngine.pointerDown(event.x, event.y)
+                        return
+                    }
+                    if (season == "ete") {
+                        summerEngine.pointerDown(event.x, event.y)
+                        return
+                    }
+                    if (season == "automne") {
+                        autumnEngine.pointerDown(event.x, event.y)
+                        return
                     }
                     tapStalactite(event.x, event.y)
 
@@ -2643,6 +2670,18 @@ class SnowWallpaperService : WallpaperService() {
                 MotionEvent.ACTION_MOVE -> {
                     touchX = event.x
                     touchY = event.y
+                    if (season == "printemps") {
+                        if (touchActive) springEngine.pointerMove(event.x, event.y)
+                        return
+                    }
+                    if (season == "ete") {
+                        if (touchActive) summerEngine.pointerMove(event.x, event.y)
+                        return
+                    }
+                    if (season == "automne") {
+                        if (touchActive) autumnEngine.pointerMove(event.x, event.y)
+                        return
+                    }
                     val heldRider = draggingChairRider
                     if (heldRider != null) {
                         val ch = heldRider.chair
@@ -2790,6 +2829,18 @@ class SnowWallpaperService : WallpaperService() {
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     touchActive = false
+                    if (season == "printemps") {
+                        springEngine.pointerUp()
+                        return
+                    }
+                    if (season == "ete") {
+                        summerEngine.pointerUp()
+                        return
+                    }
+                    if (season == "automne") {
+                        autumnEngine.pointerUp()
+                        return
+                    }
                     val heldRider = draggingChairRider
                     if (heldRider != null) {
                         draggingChairRider = null
@@ -3302,6 +3353,11 @@ class SnowWallpaperService : WallpaperService() {
         private fun loadSettings() {
             if (w == 0 || h == 0) return
             val sp = getSharedPreferences("cozy", MODE_PRIVATE)
+            val sPref = sp.getString("season", "hiver") ?: "hiver"
+            season = if (sPref == "printemps" || sPref == "ete" || sPref == "automne") sPref else "hiver"
+            springEngine.loadSettings(sp)
+            summerEngine.loadSettings(sp)
+            autumnEngine.loadSettings(sp)
             auroraOn = sp.getBoolean("aurora_on", false)
             auroraColor = sp.getInt("aurora_color", 0).coerceIn(0, 9)
             snowOn = sp.getBoolean("snow_on", true)
@@ -3632,6 +3688,9 @@ class SnowWallpaperService : WallpaperService() {
             bgW = w
             bgH = h
             bgBmp = null
+            springEngine.setBgImage(null)
+            summerEngine.setBgImage(null)
+            autumnEngine.setBgImage(null)
             bgLuma = 0f
             if (!sp.getBoolean("hasbg", false)) return
             try {
@@ -3658,8 +3717,14 @@ class SnowWallpaperService : WallpaperService() {
                     }
                 }
                 bgLuma = sum / 256f
+                springEngine.setBgImage(out)
+                summerEngine.setBgImage(out)
+                autumnEngine.setBgImage(out)
             } catch (e: Throwable) {
                 bgBmp = null
+                springEngine.setBgImage(null)
+                summerEngine.setBgImage(null)
+                autumnEngine.setBgImage(null)
             }
         }
 
@@ -7262,6 +7327,21 @@ class SnowWallpaperService : WallpaperService() {
 
         private fun update(dt: Float) {
             t += dt
+            if (season == "printemps") {
+                springEngine.setBatterySaver(effectiveBatterySaver)
+                springEngine.step(dt)
+                return
+            }
+            if (season == "ete") {
+                summerEngine.setBatterySaver(effectiveBatterySaver)
+                summerEngine.step(dt)
+                return
+            }
+            if (season == "automne") {
+                autumnEngine.setBatterySaver(effectiveBatterySaver)
+                autumnEngine.step(dt)
+                return
+            }
             updateElves(dt)
             updateChairlift(dt)
             updateIcicles(dt)
@@ -9769,6 +9849,18 @@ class SnowWallpaperService : WallpaperService() {
         }
 
         private fun render(c: Canvas) {
+            if (season == "printemps") {
+                springEngine.render(c)
+                return
+            }
+            if (season == "ete") {
+                summerEngine.render(c)
+                return
+            }
+            if (season == "automne") {
+                autumnEngine.render(c)
+                return
+            }
             paint.shader = null
             paint.colorFilter = null
             paint.xfermode = null

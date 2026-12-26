@@ -1,6 +1,11 @@
 import type { LiveWeatherData } from '../engine/WeatherService';
 
+export type SeasonId = 'printemps' | 'ete' | 'automne' | 'hiver';
+
 export interface CozySettings {
+  // Saison active
+  season: SeasonId;
+
   // Décor et ciel
   scene: number;
   cycle_on: boolean;
@@ -147,6 +152,135 @@ export interface CozySettings {
   // Mode économie de batterie
   battery_saver_mode: number; // 0 = auto, 1 = toujours actif, 2 = désactivé
   battery_saver_threshold: number; // 10..50 (%)
+
+  // === PRINTEMPS ===
+  // Ambiance & ciel
+  spring_scene: number; // 0=Cerisiers, 1=Prairie, 2=Jardin & ruisseau, 3=Verger, 4=Étang, 5=Colline & moulin
+  spring_sunbeams_on: boolean;
+  spring_clouds_on: boolean;
+  spring_rainbow_on: boolean;
+  spring_rain_on: boolean;
+  spring_rain_intensity: number; // 0..100
+  spring_wind: number; // 0..100
+  spring_pollen_on: boolean;
+  spring_night_on: boolean;
+  spring_realtime_on: boolean;
+
+  // Personnages & faune
+  spring_rabbits_on: boolean;
+  spring_rabbit_count: number; // 1..5
+  spring_rabbit_style: number; // 0=Mix, 1=Blanc, 2=Roux, 3=Gris, 4=Tacheté
+  spring_gardeners_on: boolean;
+  spring_gardener_mode: number; // 0=Arroser, 1=Planter, 2=Chasser papillons, 3=Pique-nique, 4=Au hasard
+  spring_gardener_count: number; // 1..3
+  spring_mower_on: boolean;
+  spring_mower_speed: number; // 0..100
+  spring_grass_growth: number; // 0..100
+  spring_butterflies_on: boolean;
+  spring_butterfly_count: number; // 2..16
+  spring_bees_on: boolean;
+  spring_bee_count: number; // 1..10
+  spring_ladybugs_on: boolean;
+  spring_birds_on: boolean;
+  spring_bird_freq: number; // 0=calme, 1=normal, 2=animé
+  spring_ducks_on: boolean;
+  spring_frogs_on: boolean;
+  spring_kites_on: boolean;
+
+  // Effets & écran
+  spring_petals_on: boolean;
+  spring_petal_style: number; // 0=Cerisier, 1=Mixtes, 2=Blanches, 3=Tilleul, 4=Tulipes
+  spring_petal_density: number; // 0..100
+  spring_petal_size: number; // 0..100
+  spring_petal_accum: boolean;
+  spring_dandelions_on: boolean;
+  spring_vines_on: boolean;
+  spring_vine_style: number; // 0=Cerisier pleureur, 1=Glycine violette, 2=Lierre & fleurs
+  spring_dew_on: boolean;
+  spring_flowers_interactive: boolean;
+  spring_bubbles_on: boolean;
+
+  // === ÉTÉ ===
+  // Ambiance & ciel
+  summer_scene: number; // 0=Plage, 1=Lagon, 2=Crique, 3=Camping, 4=Tournesols, 5=Port
+  summer_sunbeams_on: boolean;
+  summer_clouds_on: boolean;
+  summer_waves_on: boolean;
+  summer_heat_shimmer_on: boolean;
+  summer_storm_on: boolean;
+  summer_wind: number; // 0..100
+  summer_night_on: boolean;
+  summer_realtime_on: boolean;
+
+  // Personnages & faune
+  summer_characters_on: boolean;
+  summer_character_count: number; // 1..4
+  summer_character_mode: number; // 0=Détente, 1=Ballon, 2=Château, 3=Feu de camp, 4=Au hasard
+  summer_crabs_on: boolean;
+  summer_crab_count: number; // 1..5
+  summer_crab_style: number; // 0=Mix, 1=Rouge, 2=Corail, 3=Sable
+  summer_birds_on: boolean;
+  summer_bird_freq: number; // 0=calme, 1=normal, 2=animé
+  summer_dolphins_on: boolean;
+  summer_boats_on: boolean;
+  summer_dragonflies_on: boolean;
+  summer_dragonfly_count: number; // 1..8
+  summer_cicadas_on: boolean;
+
+  // Effets & écran
+  summer_fireflies_on: boolean;
+  summer_firefly_density: number; // 0..100
+  summer_meteors_on: boolean;
+  summer_meteor_freq: number; // 0=calme, 1=normal, 2=Perséides
+  summer_fireworks_on: boolean;
+  summer_sparkles_on: boolean;
+  summer_lanterns_on: boolean;
+  summer_shells_on: boolean;
+  summer_frame_on: boolean;
+  summer_frame_style: number; // 0=Palmes, 1=Hibiscus, 2=Guirlande
+
+  // === AUTOMNE ===
+  // Ambiance & ciel
+  autumn_scene: number; // 0=Érables, 1=Forêt, 2=Cottage, 3=Pont, 4=Vignoble, 5=Citrouilles
+  autumn_sunbeams_on: boolean;
+  autumn_clouds_on: boolean;
+  autumn_mist_on: boolean;
+  autumn_rain_on: boolean;
+  autumn_rain_intensity: number; // 0..100
+  autumn_wind: number; // 0..100
+  autumn_halloween_on: boolean;
+  autumn_night_on: boolean;
+  autumn_realtime_on: boolean;
+
+  // Personnages & faune
+  autumn_squirrels_on: boolean;
+  autumn_squirrel_count: number; // 1..4
+  autumn_hedgehogs_on: boolean;
+  autumn_hedgehog_count: number; // 1..3
+  autumn_walkers_on: boolean;
+  autumn_walker_count: number; // 1..3
+  autumn_walker_mode: number; // 0=Râteler, 1=Champignons, 2=Lanternes, 3=Parapluie, 4=Au hasard
+  autumn_birds_on: boolean;
+  autumn_bird_freq: number; // 0=calme, 1=normal, 2=animé
+  autumn_foxes_on: boolean;
+  autumn_owls_on: boolean;
+  autumn_bats_on: boolean;
+  autumn_zombies_on: boolean;
+  autumn_zombie_count: number; // 1..4
+  autumn_sweeper_on: boolean;
+  autumn_sweeper_speed: number; // 0..100
+
+  // Effets & écran
+  autumn_leaves_on: boolean;
+  autumn_leaf_style: number; // 0=Érables, 1=Mixtes, 2=Dorées, 3=Pourpres, 4=Glands
+  autumn_leaf_density: number; // 0..100
+  autumn_leaf_size: number; // 0..100
+  autumn_leaf_accum: boolean;
+  autumn_glass_drops_on: boolean;
+  autumn_mushrooms_on: boolean;
+  autumn_embers_on: boolean;
+  autumn_frame_on: boolean;
+  autumn_frame_style: number; // 0=Érable, 1=Chêne, 2=Guirlande Halloween
 }
 
 export interface CozyTriggers {
@@ -155,6 +289,20 @@ export interface CozyTriggers {
   call_elves: number;
   call_shake: number;
   call_nye_show: number;
+  call_spring_gardeners: number;
+  call_spring_butterflies: number;
+  call_spring_birds: number;
+  call_spring_gust: number;
+  call_spring_mower: number;
+  call_summer_dolphins: number;
+  call_summer_fireworks: number;
+  call_summer_ball: number;
+  call_summer_meteors: number;
+  call_autumn_gust: number;
+  call_autumn_geese: number;
+  call_autumn_fox: number;
+  call_autumn_halloween: number;
+  call_autumn_sweeper: number;
 }
 
 export interface StarColorOption {
@@ -304,7 +452,108 @@ export const STALACTITE_STYLE_OPTIONS: string[] = [
   '🫧 Bosselés',
 ];
 
+export const SPRING_SCENE_OPTIONS: string[] = [
+  '🌸 Cerisiers',
+  '🌼 Prairie',
+  '💧 Ruisseau',
+  '🍎 Verger',
+  '🪷 Étang',
+  '🌷 Moulin',
+];
+
+export const SPRING_PETAL_STYLE_OPTIONS: string[] = [
+  '🌸 Cerisier',
+  '🌺 Mixtes',
+  '🤍 Blanches',
+  '🍃 Feuilles',
+  '🌷 Tulipes',
+];
+
+export const SPRING_VINE_STYLE_OPTIONS: string[] = [
+  '🌸 Cerisier',
+  '💜 Glycine',
+  '🌿 Lierre',
+];
+
+export const SPRING_GARDENER_MODE_OPTIONS: string[] = [
+  'Arroser',
+  'Planter',
+  'Papillons',
+  'Pique-nique',
+  'Au hasard',
+];
+
+export const SPRING_RABBIT_STYLE_OPTIONS: string[] = [
+  'Variés',
+  'Blanc',
+  'Roux',
+  'Gris',
+  'Tacheté',
+];
+
+export const SUMMER_SCENE_OPTIONS: string[] = [
+  '🏖️ Plage',
+  '🏝️ Lagon',
+  '🌅 Crique',
+  '🏕️ Camping',
+  '🌻 Tournesols',
+  '⛵ Port',
+];
+
+export const SUMMER_CHARACTER_MODE_OPTIONS: string[] = [
+  'Détente',
+  'Ballon',
+  'Château',
+  'Feu de camp',
+  'Au hasard',
+];
+
+export const SUMMER_CRAB_STYLE_OPTIONS: string[] = [
+  'Variés',
+  'Rouge',
+  'Corail',
+  'Sable',
+];
+
+export const SUMMER_FRAME_STYLE_OPTIONS: string[] = [
+  '🌴 Palmes',
+  '🌺 Hibiscus',
+  '💡 Guirlande',
+];
+
+export const AUTUMN_SCENE_OPTIONS: string[] = [
+  '🍁 Érables',
+  '🌲 Forêt',
+  '🏡 Cottage',
+  '🌉 Pont',
+  '🍇 Vignoble',
+  '🎃 Citrouilles',
+];
+
+export const AUTUMN_LEAF_STYLE_OPTIONS: string[] = [
+  '🍁 Érables',
+  '🍂 Mixtes',
+  '🟡 Dorées',
+  '🔴 Pourpres',
+  '🌰 Glands',
+];
+
+export const AUTUMN_WALKER_MODE_OPTIONS: string[] = [
+  'Râteler',
+  'Champignons',
+  'Lanternes',
+  'Parapluie',
+  'Au hasard',
+];
+
+export const AUTUMN_FRAME_STYLE_OPTIONS: string[] = [
+  '🍁 Érable',
+  '🌰 Chêne',
+  '🎃 Guirlande',
+];
+
 export const DEFAULT_SETTINGS: CozySettings = {
+  season: 'hiver',
   scene: 6,
   cycle_on: false,
   sim_hour: 0,
@@ -435,6 +684,123 @@ export const DEFAULT_SETTINGS: CozySettings = {
 
   battery_saver_mode: 0,
   battery_saver_threshold: 20,
+
+  spring_scene: 0,
+  spring_sunbeams_on: true,
+  spring_clouds_on: true,
+  spring_rainbow_on: true,
+  spring_rain_on: false,
+  spring_rain_intensity: 35,
+  spring_wind: 35,
+  spring_pollen_on: true,
+  spring_night_on: false,
+  spring_realtime_on: false,
+
+  spring_rabbits_on: true,
+  spring_rabbit_count: 1,
+  spring_rabbit_style: 0,
+  spring_gardeners_on: true,
+  spring_gardener_mode: 4,
+  spring_gardener_count: 1,
+  spring_mower_on: true,
+  spring_mower_speed: 38,
+  spring_grass_growth: 45,
+  spring_butterflies_on: true,
+  spring_butterfly_count: 4,
+  spring_bees_on: true,
+  spring_bee_count: 2,
+  spring_ladybugs_on: true,
+  spring_birds_on: true,
+  spring_bird_freq: 0,
+  spring_ducks_on: true,
+  spring_frogs_on: true,
+  spring_kites_on: false,
+
+  spring_petals_on: true,
+  spring_petal_style: 0,
+  spring_petal_density: 28,
+  spring_petal_size: 44,
+  spring_petal_accum: true,
+  spring_dandelions_on: false,
+  spring_vines_on: true,
+  spring_vine_style: 0,
+  spring_dew_on: true,
+  spring_flowers_interactive: true,
+  spring_bubbles_on: false,
+
+  summer_scene: 0,
+  summer_sunbeams_on: true,
+  summer_clouds_on: true,
+  summer_waves_on: true,
+  summer_heat_shimmer_on: false,
+  summer_storm_on: false,
+  summer_wind: 30,
+  summer_night_on: false,
+  summer_realtime_on: false,
+
+  summer_characters_on: true,
+  summer_character_count: 1,
+  summer_character_mode: 4,
+  summer_crabs_on: true,
+  summer_crab_count: 1,
+  summer_crab_style: 0,
+  summer_birds_on: true,
+  summer_bird_freq: 0,
+  summer_dolphins_on: true,
+  summer_boats_on: true,
+  summer_dragonflies_on: true,
+  summer_dragonfly_count: 2,
+  summer_cicadas_on: false,
+
+  summer_fireflies_on: true,
+  summer_firefly_density: 32,
+  summer_meteors_on: true,
+  summer_meteor_freq: 0,
+  summer_fireworks_on: false,
+  summer_sparkles_on: true,
+  summer_lanterns_on: true,
+  summer_shells_on: true,
+  summer_frame_on: true,
+  summer_frame_style: 0,
+
+  autumn_scene: 0,
+  autumn_sunbeams_on: true,
+  autumn_clouds_on: true,
+  autumn_mist_on: true,
+  autumn_rain_on: false,
+  autumn_rain_intensity: 35,
+  autumn_wind: 35,
+  autumn_halloween_on: false,
+  autumn_night_on: false,
+  autumn_realtime_on: false,
+
+  autumn_squirrels_on: true,
+  autumn_squirrel_count: 1,
+  autumn_hedgehogs_on: true,
+  autumn_hedgehog_count: 1,
+  autumn_walkers_on: true,
+  autumn_walker_count: 1,
+  autumn_walker_mode: 4,
+  autumn_birds_on: true,
+  autumn_bird_freq: 0,
+  autumn_foxes_on: true,
+  autumn_owls_on: true,
+  autumn_bats_on: true,
+  autumn_zombies_on: true,
+  autumn_zombie_count: 1,
+  autumn_sweeper_on: true,
+  autumn_sweeper_speed: 38,
+
+  autumn_leaves_on: true,
+  autumn_leaf_style: 0,
+  autumn_leaf_density: 30,
+  autumn_leaf_size: 48,
+  autumn_leaf_accum: true,
+  autumn_glass_drops_on: false,
+  autumn_mushrooms_on: true,
+  autumn_embers_on: false,
+  autumn_frame_on: true,
+  autumn_frame_style: 0,
 };
 
 export const PLOW_PALETTE = [

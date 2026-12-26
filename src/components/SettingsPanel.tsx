@@ -8,10 +8,24 @@ import {
   CozyTriggers,
   ELF_RESPAWN_LABELS,
   ELF_STYLE_OPTIONS,
+  SeasonId,
   SNOWMAN_RESPAWN_LABELS,
   SNOWMAN_STYLE_OPTIONS,
+  SPRING_GARDENER_MODE_OPTIONS,
+  SPRING_PETAL_STYLE_OPTIONS,
+  SPRING_RABBIT_STYLE_OPTIONS,
+  SPRING_SCENE_OPTIONS,
+  SPRING_VINE_STYLE_OPTIONS,
   STALACTITE_STYLE_OPTIONS,
   STAR_COLOR_OPTIONS,
+  SUMMER_CHARACTER_MODE_OPTIONS,
+  SUMMER_CRAB_STYLE_OPTIONS,
+  SUMMER_FRAME_STYLE_OPTIONS,
+  SUMMER_SCENE_OPTIONS,
+  AUTUMN_SCENE_OPTIONS,
+  AUTUMN_LEAF_STYLE_OPTIONS,
+  AUTUMN_WALKER_MODE_OPTIONS,
+  AUTUMN_FRAME_STYLE_OPTIONS,
 } from '../types/cozy';
 import {
   drawBellOrBaubleBody,
@@ -40,8 +54,6 @@ interface SettingsPanelProps {
   toast: string | null;
   showToast: (msg: string) => void;
 }
-
-type SeasonId = 'printemps' | 'ete' | 'automne' | 'hiver';
 
 interface SeasonDef {
   id: SeasonId;
@@ -1165,6 +1177,9 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     setSelectedSeason(season);
     if (isSearching) setSearchQuery('');
     setOpenSection(null);
+    if (season === 'printemps' || season === 'ete' || season === 'automne' || season === 'hiver') {
+      onUpdate('season', season);
+    }
     try {
       localStorage.setItem('cozy_selected_season', season);
     } catch {
@@ -1486,7 +1501,1462 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
             </p>
           )}
 
-          {!isWinterView && (
+          {!isWinterView && selectedSeason === 'printemps' && (
+            <div className="space-y-1">
+              {/* Sub-tab: AMBIANCE */}
+              {seasonSubTab === 'ambiance' && (
+                <>
+                  <Card
+                    title="🌸 Décor & ciel de printemps"
+                    open={isSectionOpen('sp_decor')}
+                    onToggle={() => toggleSection('sp_decor')}
+                  >
+                    <Note>
+                      Choisis un paysage printanier : le ciel, la lumière, les étoiles et les
+                      lucioles suivent automatiquement l&apos;heure réelle ou simulée.
+                    </Note>
+                    <ChoiceGrid
+                      options={SPRING_SCENE_OPTIONS}
+                      value={settings.spring_scene}
+                      cols={3}
+                      onChange={(v) => handleUpdate('spring_scene', v)}
+                    />
+                    <ToggleRow
+                      label="Le ciel suit l'heure réelle"
+                      checked={settings.cycle_on}
+                      onChange={(v) => handleUpdate('cycle_on', v)}
+                    />
+                    <SliderRow
+                      label="Heure simulée (pour tester)"
+                      value={settings.sim_hour}
+                      max={24}
+                      format={(v) => (v === 0 ? 'heure réelle' : `${v - 1} h`)}
+                      onChange={(v) => handleUpdate('sim_hour', v)}
+                    />
+                    <ToggleRow
+                      label="Rayons de soleil dorés"
+                      checked={settings.spring_sunbeams_on}
+                      onChange={(v) => handleUpdate('spring_sunbeams_on', v)}
+                    />
+                    <ToggleRow
+                      label="Nuages flottants"
+                      checked={settings.spring_clouds_on}
+                      onChange={(v) => handleUpdate('spring_clouds_on', v)}
+                    />
+                    <ToggleRow
+                      label="Arc-en-ciel pastel"
+                      checked={settings.spring_rainbow_on}
+                      onChange={(v) => handleUpdate('spring_rainbow_on', v)}
+                    />
+                    <ToggleRow
+                      label="🌙 Mode nuit"
+                      checked={settings.spring_night_on}
+                      onChange={(v) => handleUpdate('spring_night_on', v)}
+                    />
+                    <ToggleRow
+                      label="🕒 Cycle jour/nuit à heure réelle"
+                      checked={settings.spring_realtime_on}
+                      onChange={(v) => handleUpdate('spring_realtime_on', v)}
+                    />
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={handlePhotoUpload}
+                    />
+                    <ActionButton
+                      label="Choisir une photo de fond"
+                      color="#2E7D32"
+                      onClick={() => fileInputRef.current?.click()}
+                    />
+                    <ActionButton
+                      label="Retirer la photo (revenir au décor)"
+                      color="#37474F"
+                      onClick={() => {
+                        handleUpdateMany({ hasbg: false, bgDataUrl: null });
+                        showToast('Photo retirée');
+                      }}
+                    />
+                    <SliderRow
+                      label="Assombrir la photo"
+                      value={settings.dim}
+                      max={80}
+                      onChange={(v) => handleUpdate('dim', v)}
+                    />
+                  </Card>
+
+                  <Card
+                    title="🌦️ Averses, brise & pollen"
+                    open={isSectionOpen('sp_weather')}
+                    onToggle={() => toggleSection('sp_weather')}
+                    switchChecked={settings.spring_rain_on || settings.spring_pollen_on}
+                    onSwitchChange={(v) =>
+                      handleUpdateMany({ spring_rain_on: v, spring_pollen_on: v })
+                    }
+                  >
+                    <ToggleRow
+                      label="Petite averse printanière"
+                      checked={settings.spring_rain_on}
+                      onChange={(v) => handleUpdate('spring_rain_on', v)}
+                    />
+                    <SliderRow
+                      label="Intensité de la pluie"
+                      value={settings.spring_rain_intensity}
+                      max={100}
+                      onChange={(v) => handleUpdate('spring_rain_intensity', v)}
+                    />
+                    <SliderRow
+                      label="Force de la brise"
+                      value={settings.spring_wind}
+                      max={100}
+                      onChange={(v) => handleUpdate('spring_wind', v)}
+                    />
+                    <ToggleRow
+                      label="Poussière de pollen doré"
+                      checked={settings.spring_pollen_on}
+                      onChange={(v) => handleUpdate('spring_pollen_on', v)}
+                    />
+                    <Note>
+                      L&apos;averse fait onduler les flaques et les feuilles tandis que la brise
+                      incline les fleurs, les lianes et les cerfs-volants.
+                    </Note>
+                  </Card>
+                </>
+              )}
+
+              {/* Sub-tab: PERSONNAGES & FAUNE */}
+              {seasonSubTab === 'personnages' && (
+                <>
+                  <Card
+                    title="🐰 Lapins"
+                    open={isSectionOpen('sp_rabbits')}
+                    onToggle={() => toggleSection('sp_rabbits')}
+                    switchChecked={settings.spring_rabbits_on}
+                    onSwitchChange={(v) => handleUpdate('spring_rabbits_on', v)}
+                  >
+                    <ToggleRow
+                      label="Activer les lapins (attrapables)"
+                      checked={settings.spring_rabbits_on}
+                      onChange={(v) => handleUpdate('spring_rabbits_on', v)}
+                    />
+                    <SliderRow
+                      label="Nombre de lapins"
+                      value={settings.spring_rabbit_count}
+                      min={1}
+                      max={5}
+                      format={(v) => `${v}`}
+                      onChange={(v) => handleUpdate('spring_rabbit_count', v)}
+                    />
+                    <p className="mt-2 mb-1 text-[13px] font-semibold text-[#EBF4F0]">
+                      Pelage des lapins
+                    </p>
+                    <ChoiceGrid
+                      options={SPRING_RABBIT_STYLE_OPTIONS}
+                      value={settings.spring_rabbit_style}
+                      cols={3}
+                      onChange={(v) => handleUpdate('spring_rabbit_style', v)}
+                    />
+                  </Card>
+
+                  <Card
+                    title="🧑‍🌾 Jardiniers"
+                    open={isSectionOpen('sp_gardeners')}
+                    onToggle={() => toggleSection('sp_gardeners')}
+                    switchChecked={settings.spring_gardeners_on}
+                    onSwitchChange={(v) => handleUpdate('spring_gardeners_on', v)}
+                  >
+                    <ToggleRow
+                      label="Activer les jardiniers"
+                      checked={settings.spring_gardeners_on}
+                      onChange={(v) => handleUpdate('spring_gardeners_on', v)}
+                    />
+                    <SliderRow
+                      label="Nombre de jardiniers"
+                      value={settings.spring_gardener_count}
+                      min={1}
+                      max={3}
+                      format={(v) => `${v}`}
+                      onChange={(v) => handleUpdate('spring_gardener_count', v)}
+                    />
+                    <p className="mt-2 mb-1 text-[13px] font-semibold text-[#EBF4F0]">
+                      Activité des jardiniers
+                    </p>
+                    <ChoiceGrid
+                      options={SPRING_GARDENER_MODE_OPTIONS}
+                      value={settings.spring_gardener_mode}
+                      cols={3}
+                      onChange={(v) => handleUpdate('spring_gardener_mode', v)}
+                    />
+                  </Card>
+
+                  <Card
+                    title="🦋 Papillons"
+                    open={isSectionOpen('sp_butterflies')}
+                    onToggle={() => toggleSection('sp_butterflies')}
+                    switchChecked={settings.spring_butterflies_on}
+                    onSwitchChange={(v) => handleUpdate('spring_butterflies_on', v)}
+                  >
+                    <ToggleRow
+                      label="Activer les papillons"
+                      checked={settings.spring_butterflies_on}
+                      onChange={(v) => handleUpdate('spring_butterflies_on', v)}
+                    />
+                    <SliderRow
+                      label="Nombre de papillons"
+                      value={settings.spring_butterfly_count}
+                      min={2}
+                      max={16}
+                      format={(v) => `${v}`}
+                      onChange={(v) => handleUpdate('spring_butterfly_count', v)}
+                    />
+                  </Card>
+
+                  <Card
+                    title="🐝 Abeilles"
+                    open={isSectionOpen('sp_bees')}
+                    onToggle={() => toggleSection('sp_bees')}
+                    switchChecked={settings.spring_bees_on}
+                    onSwitchChange={(v) => handleUpdate('spring_bees_on', v)}
+                  >
+                    <ToggleRow
+                      label="Activer les abeilles"
+                      checked={settings.spring_bees_on}
+                      onChange={(v) => handleUpdate('spring_bees_on', v)}
+                    />
+                    <SliderRow
+                      label="Nombre d'abeilles"
+                      value={settings.spring_bee_count}
+                      min={1}
+                      max={10}
+                      format={(v) => `${v}`}
+                      onChange={(v) => handleUpdate('spring_bee_count', v)}
+                    />
+                  </Card>
+
+                  <Card
+                    title="🐞 Coccinelles"
+                    open={isSectionOpen('sp_ladybugs')}
+                    onToggle={() => toggleSection('sp_ladybugs')}
+                    switchChecked={settings.spring_ladybugs_on}
+                    onSwitchChange={(v) => handleUpdate('spring_ladybugs_on', v)}
+                  >
+                    <ToggleRow
+                      label="Activer les coccinelles"
+                      checked={settings.spring_ladybugs_on}
+                      onChange={(v) => handleUpdate('spring_ladybugs_on', v)}
+                    />
+                  </Card>
+
+                  <Card
+                    title="🐦 Oiseaux chanteurs"
+                    open={isSectionOpen('sp_birds')}
+                    onToggle={() => toggleSection('sp_birds')}
+                    switchChecked={settings.spring_birds_on}
+                    onSwitchChange={(v) => handleUpdate('spring_birds_on', v)}
+                  >
+                    <ToggleRow
+                      label="Activer les oiseaux"
+                      checked={settings.spring_birds_on}
+                      onChange={(v) => handleUpdate('spring_birds_on', v)}
+                    />
+                    <p className="mt-1.5 mb-1 text-[13px] font-semibold text-[#EBF4F0]">
+                      Fréquence des oiseaux
+                    </p>
+                    <ChoiceGrid
+                      options={['Calme', 'Normal', 'Animé']}
+                      value={settings.spring_bird_freq}
+                      cols={3}
+                      onChange={(v) => handleUpdate('spring_bird_freq', v)}
+                    />
+                  </Card>
+
+                  <Card
+                    title="🦆 Famille de canards"
+                    open={isSectionOpen('sp_ducks')}
+                    onToggle={() => toggleSection('sp_ducks')}
+                    switchChecked={settings.spring_ducks_on}
+                    onSwitchChange={(v) => handleUpdate('spring_ducks_on', v)}
+                  >
+                    <ToggleRow
+                      label="Activer les canards (ruisseau / étang)"
+                      checked={settings.spring_ducks_on}
+                      onChange={(v) => handleUpdate('spring_ducks_on', v)}
+                    />
+                  </Card>
+
+                  <Card
+                    title="🐸 Grenouilles"
+                    open={isSectionOpen('sp_frogs')}
+                    onToggle={() => toggleSection('sp_frogs')}
+                    switchChecked={settings.spring_frogs_on}
+                    onSwitchChange={(v) => handleUpdate('spring_frogs_on', v)}
+                  >
+                    <ToggleRow
+                      label="Activer les grenouilles (sur nénuphars)"
+                      checked={settings.spring_frogs_on}
+                      onChange={(v) => handleUpdate('spring_frogs_on', v)}
+                    />
+                  </Card>
+
+                  <Card
+                    title="🪁 Cerfs-volants"
+                    open={isSectionOpen('sp_kites')}
+                    onToggle={() => toggleSection('sp_kites')}
+                    switchChecked={settings.spring_kites_on}
+                    onSwitchChange={(v) => handleUpdate('spring_kites_on', v)}
+                  >
+                    <ToggleRow
+                      label="Activer les cerfs-volants"
+                      checked={settings.spring_kites_on}
+                      onChange={(v) => handleUpdate('spring_kites_on', v)}
+                    />
+                  </Card>
+
+                  <Card
+                    title="🚜 Tondeuse à gazon & herbe"
+                    open={isSectionOpen('sp_mower')}
+                    onToggle={() => toggleSection('sp_mower')}
+                    switchChecked={settings.spring_mower_on}
+                    onSwitchChange={(v) => handleUpdate('spring_mower_on', v)}
+                  >
+                    <ToggleRow
+                      label="Activer la tondeuse autoportée"
+                      checked={settings.spring_mower_on}
+                      onChange={(v) => handleUpdate('spring_mower_on', v)}
+                    />
+                    <SliderRow
+                      label="Vitesse de la tondeuse"
+                      value={settings.spring_mower_speed}
+                      min={5}
+                      max={100}
+                      onChange={(v) => handleUpdate('spring_mower_speed', v)}
+                    />
+                    <SliderRow
+                      label="Pousse de l'herbe"
+                      value={settings.spring_grass_growth}
+                      min={0}
+                      max={100}
+                      onChange={(v) => handleUpdate('spring_grass_growth', v)}
+                    />
+                  </Card>
+
+                  <Card
+                    title="✨ Actions en direct"
+                    open={isSectionOpen('sp_actions')}
+                    onToggle={() => toggleSection('sp_actions')}
+                  >
+                    <ActionButton
+                      label="🚜 Envoyer la tondeuse"
+                      color="#2E7D32"
+                      onClick={() => {
+                        onTrigger('call_spring_mower');
+                        showToast('La tondeuse démarre !');
+                      }}
+                    />
+                    <ActionButton
+                      label="🧑‍🌾 Appeler les jardiniers"
+                      color="#2E7D32"
+                      onClick={() => {
+                        onTrigger('call_spring_gardeners');
+                        showToast('Les jardiniers arrivent !');
+                      }}
+                    />
+                    <ActionButton
+                      label="🦋 Envolée de papillons"
+                      color="#2E7D32"
+                      onClick={() => {
+                        onTrigger('call_spring_butterflies');
+                        showToast('Envolée de papillons !');
+                      }}
+                    />
+                    <ActionButton
+                      label="🐦 Passage d'oiseaux"
+                      color="#37474F"
+                      onClick={() => {
+                        onTrigger('call_spring_birds');
+                        showToast('Une nuée d’oiseaux traverse le ciel');
+                      }}
+                    />
+                    <ActionButton
+                      label="🌸 Douche de pétales"
+                      color="#C62828"
+                      onClick={() => {
+                        onTrigger('call_spring_gust');
+                        showToast('Rafale fleurie !');
+                      }}
+                    />
+                  </Card>
+                </>
+              )}
+
+              {/* Sub-tab: EFFETS & ÉCRAN */}
+              {seasonSubTab === 'effets' && (
+                <>
+                  <Card
+                    title="🌺 Pluie de pétales & pissenlits"
+                    open={isSectionOpen('sp_petals')}
+                    onToggle={() => toggleSection('sp_petals')}
+                    switchChecked={settings.spring_petals_on || settings.spring_dandelions_on}
+                    onSwitchChange={(v) =>
+                      handleUpdateMany({ spring_petals_on: v, spring_dandelions_on: v })
+                    }
+                  >
+                    <ToggleRow
+                      label="Pétales en suspension"
+                      checked={settings.spring_petals_on}
+                      onChange={(v) => handleUpdate('spring_petals_on', v)}
+                    />
+                    <ChoiceGrid
+                      options={SPRING_PETAL_STYLE_OPTIONS}
+                      value={settings.spring_petal_style}
+                      cols={3}
+                      onChange={(v) => handleUpdate('spring_petal_style', v)}
+                    />
+                    <SliderRow
+                      label="Densité des pétales"
+                      value={settings.spring_petal_density}
+                      max={100}
+                      onChange={(v) => handleUpdate('spring_petal_density', v)}
+                    />
+                    <SliderRow
+                      label="Taille des pétales"
+                      value={settings.spring_petal_size}
+                      max={100}
+                      onChange={(v) => handleUpdate('spring_petal_size', v)}
+                    />
+                    <ToggleRow
+                      label="Tapis de pétales au sol"
+                      checked={settings.spring_petal_accum}
+                      onChange={(v) => handleUpdate('spring_petal_accum', v)}
+                    />
+                    <ToggleRow
+                      label="Aigrettes de pissenlit (tactiles)"
+                      checked={settings.spring_dandelions_on}
+                      onChange={(v) => handleUpdate('spring_dandelions_on', v)}
+                    />
+                  </Card>
+
+                  <Card
+                    title="🌿 Lianes fleuries & rosée"
+                    open={isSectionOpen('sp_vines')}
+                    onToggle={() => toggleSection('sp_vines')}
+                    switchChecked={settings.spring_vines_on || settings.spring_dew_on}
+                    onSwitchChange={(v) =>
+                      handleUpdateMany({ spring_vines_on: v, spring_dew_on: v })
+                    }
+                  >
+                    <ToggleRow
+                      label="Branches & lianes en haut de l'écran"
+                      checked={settings.spring_vines_on}
+                      onChange={(v) => handleUpdate('spring_vines_on', v)}
+                    />
+                    <ChoiceGrid
+                      options={SPRING_VINE_STYLE_OPTIONS}
+                      value={settings.spring_vine_style}
+                      cols={3}
+                      onChange={(v) => handleUpdate('spring_vine_style', v)}
+                    />
+                    <ToggleRow
+                      label="Gouttes de rosée matinale"
+                      checked={settings.spring_dew_on}
+                      onChange={(v) => handleUpdate('spring_dew_on', v)}
+                    />
+                    <ToggleRow
+                      label="Planter une fleur au toucher"
+                      checked={settings.spring_flowers_interactive}
+                      onChange={(v) => handleUpdate('spring_flowers_interactive', v)}
+                    />
+                  </Card>
+
+                  <Card
+                    title="🫧 Bulles, inclinaison & batterie"
+                    open={isSectionOpen('sp_bubbles')}
+                    onToggle={() => toggleSection('sp_bubbles')}
+                    switchChecked={settings.spring_bubbles_on || settings.tilt_snow}
+                    onSwitchChange={(v) =>
+                      handleUpdateMany({ spring_bubbles_on: v, tilt_snow: v })
+                    }
+                  >
+                    <ToggleRow
+                      label="Bulles de savon irisées (à éclater)"
+                      checked={settings.spring_bubbles_on}
+                      onChange={(v) => handleUpdate('spring_bubbles_on', v)}
+                    />
+                    <ToggleRow
+                      label="Pétales & lianes suivent l'inclinaison"
+                      checked={settings.tilt_snow}
+                      onChange={(v) => handleUpdate('tilt_snow', v)}
+                    />
+                    <SliderRow
+                      label="Sensibilité à l'inclinaison"
+                      value={settings.tilt_sens}
+                      max={100}
+                      onChange={(v) => handleUpdate('tilt_sens', v)}
+                    />
+                    <SliderRow
+                      label="Simuler l'inclinaison (bureau)"
+                      value={settings.sim_tilt}
+                      min={-100}
+                      max={100}
+                      format={(v) => (v === 0 ? 'plat (0 %)' : `${v > 0 ? '+' : ''}${v} %`)}
+                      onChange={(v) => handleUpdate('sim_tilt', v)}
+                    />
+                    {settings.sim_tilt !== 0 && (
+                      <ActionButton
+                        label="Remettre à plat"
+                        color="#37474F"
+                        onClick={() => handleUpdate('sim_tilt', 0)}
+                      />
+                    )}
+                    <div className="my-2 h-px bg-white/10" />
+                    <p className="mb-1 text-[13px] font-semibold text-[#EBF4F0]">
+                      Économie de batterie
+                    </p>
+                    <ChoiceGrid
+                      options={['Auto', 'Toujours actif', 'Désactivé']}
+                      value={settings.battery_saver_mode}
+                      cols={3}
+                      onChange={(v) => handleUpdate('battery_saver_mode', v)}
+                    />
+                  </Card>
+                </>
+              )}
+            </div>
+          )}
+
+          {!isWinterView && selectedSeason === 'ete' && (
+            <div className="space-y-1">
+              {/* Sub-tab: AMBIANCE */}
+              {seasonSubTab === 'ambiance' && (
+                <>
+                  <Card
+                    title="🏖️ Décor & ciel d'été"
+                    open={isSectionOpen('su_decor')}
+                    onToggle={() => toggleSection('su_decor')}
+                  >
+                    <Note>
+                      Choisis un décor estival : le soleil, le phare, les étoiles, les lanternes et
+                      la lumière suivent automatiquement l&apos;heure réelle ou simulée.
+                    </Note>
+                    <ChoiceGrid
+                      options={SUMMER_SCENE_OPTIONS}
+                      value={settings.summer_scene}
+                      cols={3}
+                      onChange={(v) => handleUpdate('summer_scene', v)}
+                    />
+                    <ToggleRow
+                      label="Le ciel suit l'heure réelle"
+                      checked={settings.cycle_on}
+                      onChange={(v) => handleUpdate('cycle_on', v)}
+                    />
+                    <SliderRow
+                      label="Heure simulée (pour tester)"
+                      value={settings.sim_hour}
+                      max={24}
+                      format={(v) => (v === 0 ? 'heure réelle' : `${v - 1} h`)}
+                      onChange={(v) => handleUpdate('sim_hour', v)}
+                    />
+                    <ToggleRow
+                      label="Rayons de soleil dorés"
+                      checked={settings.summer_sunbeams_on}
+                      onChange={(v) => handleUpdate('summer_sunbeams_on', v)}
+                    />
+                    <ToggleRow
+                      label="Nuages d'été"
+                      checked={settings.summer_clouds_on}
+                      onChange={(v) => handleUpdate('summer_clouds_on', v)}
+                    />
+                    <ToggleRow
+                      label="Vagues animées"
+                      checked={settings.summer_waves_on}
+                      onChange={(v) => handleUpdate('summer_waves_on', v)}
+                    />
+                    <ToggleRow
+                      label="🌙 Mode nuit"
+                      checked={settings.summer_night_on}
+                      onChange={(v) => handleUpdate('summer_night_on', v)}
+                    />
+                    <ToggleRow
+                      label="🕒 Cycle jour/nuit à heure réelle"
+                      checked={settings.summer_realtime_on}
+                      onChange={(v) => handleUpdate('summer_realtime_on', v)}
+                    />
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={handlePhotoUpload}
+                    />
+                    <ActionButton
+                      label="Choisir une photo de fond"
+                      color="#2E7D32"
+                      onClick={() => fileInputRef.current?.click()}
+                    />
+                    <ActionButton
+                      label="Retirer la photo (revenir au décor)"
+                      color="#37474F"
+                      onClick={() => {
+                        handleUpdateMany({ hasbg: false, bgDataUrl: null });
+                        showToast('Photo retirée');
+                      }}
+                    />
+                    <SliderRow
+                      label="Assombrir la photo"
+                      value={settings.dim}
+                      max={80}
+                      onChange={(v) => handleUpdate('dim', v)}
+                    />
+                  </Card>
+
+                  <Card
+                    title="🌊 Brise marine, chaleur & orage d'été"
+                    open={isSectionOpen('su_weather')}
+                    onToggle={() => toggleSection('su_weather')}
+                    switchChecked={settings.summer_heat_shimmer_on || settings.summer_storm_on}
+                    onSwitchChange={(v) =>
+                      handleUpdateMany({ summer_heat_shimmer_on: v, summer_storm_on: v })
+                    }
+                  >
+                    <SliderRow
+                      label="Force de la brise marine"
+                      value={settings.summer_wind}
+                      max={100}
+                      onChange={(v) => handleUpdate('summer_wind', v)}
+                    />
+                    <ToggleRow
+                      label="Brume de chaleur à l'horizon"
+                      checked={settings.summer_heat_shimmer_on}
+                      onChange={(v) => handleUpdate('summer_heat_shimmer_on', v)}
+                    />
+                    <ToggleRow
+                      label="Orage d'été (pluie & éclairs doux)"
+                      checked={settings.summer_storm_on}
+                      onChange={(v) => handleUpdate('summer_storm_on', v)}
+                    />
+                  </Card>
+                </>
+              )}
+
+              {/* Sub-tab: PERSONNAGES & FAUNE */}
+              {seasonSubTab === 'personnages' && (
+                <>
+                  <Card
+                    title="🏖️ Estivants"
+                    open={isSectionOpen('su_humans')}
+                    onToggle={() => toggleSection('su_humans')}
+                    switchChecked={settings.summer_characters_on}
+                    onSwitchChange={(v) => handleUpdate('summer_characters_on', v)}
+                  >
+                    <ToggleRow
+                      label="Activer les estivants"
+                      checked={settings.summer_characters_on}
+                      onChange={(v) => handleUpdate('summer_characters_on', v)}
+                    />
+                    <SliderRow
+                      label="Nombre de personnages"
+                      value={settings.summer_character_count}
+                      min={1}
+                      max={4}
+                      format={(v) => `${v}`}
+                      onChange={(v) => handleUpdate('summer_character_count', v)}
+                    />
+                    <p className="mt-2 mb-1 text-[13px] font-semibold text-[#EBF4F0]">
+                      Activité
+                    </p>
+                    <ChoiceGrid
+                      options={SUMMER_CHARACTER_MODE_OPTIONS}
+                      value={settings.summer_character_mode}
+                      cols={3}
+                      onChange={(v) => handleUpdate('summer_character_mode', v)}
+                    />
+                  </Card>
+
+                  <Card
+                    title="🦀 Crabes"
+                    open={isSectionOpen('su_crabs')}
+                    onToggle={() => toggleSection('su_crabs')}
+                    switchChecked={settings.summer_crabs_on}
+                    onSwitchChange={(v) => handleUpdate('summer_crabs_on', v)}
+                  >
+                    <ToggleRow
+                      label="Activer les crabes (attrapables)"
+                      checked={settings.summer_crabs_on}
+                      onChange={(v) => handleUpdate('summer_crabs_on', v)}
+                    />
+                    <SliderRow
+                      label="Nombre de crabes"
+                      value={settings.summer_crab_count}
+                      min={1}
+                      max={5}
+                      format={(v) => `${v}`}
+                      onChange={(v) => handleUpdate('summer_crab_count', v)}
+                    />
+                    <ChoiceGrid
+                      options={SUMMER_CRAB_STYLE_OPTIONS}
+                      value={settings.summer_crab_style}
+                      cols={4}
+                      onChange={(v) => handleUpdate('summer_crab_style', v)}
+                    />
+                  </Card>
+
+                  <Card
+                    title="🐬 Dauphins"
+                    open={isSectionOpen('su_dolphins')}
+                    onToggle={() => toggleSection('su_dolphins')}
+                    switchChecked={settings.summer_dolphins_on}
+                    onSwitchChange={(v) => handleUpdate('summer_dolphins_on', v)}
+                  >
+                    <ToggleRow
+                      label="Activer les dauphins sauteurs"
+                      checked={settings.summer_dolphins_on}
+                      onChange={(v) => handleUpdate('summer_dolphins_on', v)}
+                    />
+                  </Card>
+
+                  <Card
+                    title="⛵ Voiliers"
+                    open={isSectionOpen('su_boats')}
+                    onToggle={() => toggleSection('su_boats')}
+                    switchChecked={settings.summer_boats_on}
+                    onSwitchChange={(v) => handleUpdate('summer_boats_on', v)}
+                  >
+                    <ToggleRow
+                      label="Activer les voiliers à l'horizon"
+                      checked={settings.summer_boats_on}
+                      onChange={(v) => handleUpdate('summer_boats_on', v)}
+                    />
+                  </Card>
+
+                  <Card
+                    title="🕊️ Mouettes & goélands"
+                    open={isSectionOpen('su_birds')}
+                    onToggle={() => toggleSection('su_birds')}
+                    switchChecked={settings.summer_birds_on}
+                    onSwitchChange={(v) => handleUpdate('summer_birds_on', v)}
+                  >
+                    <ToggleRow
+                      label="Activer les mouettes"
+                      checked={settings.summer_birds_on}
+                      onChange={(v) => handleUpdate('summer_birds_on', v)}
+                    />
+                    <ChoiceGrid
+                      options={['Calme', 'Normal', 'Animé']}
+                      value={settings.summer_bird_freq}
+                      cols={3}
+                      onChange={(v) => handleUpdate('summer_bird_freq', v)}
+                    />
+                  </Card>
+
+                  <Card
+                    title="🦟 Libellules"
+                    open={isSectionOpen('su_dragonflies')}
+                    onToggle={() => toggleSection('su_dragonflies')}
+                    switchChecked={settings.summer_dragonflies_on}
+                    onSwitchChange={(v) => handleUpdate('summer_dragonflies_on', v)}
+                  >
+                    <ToggleRow
+                      label="Activer les libellules"
+                      checked={settings.summer_dragonflies_on}
+                      onChange={(v) => handleUpdate('summer_dragonflies_on', v)}
+                    />
+                    <SliderRow
+                      label="Nombre de libellules"
+                      value={settings.summer_dragonfly_count}
+                      min={1}
+                      max={8}
+                      format={(v) => `${v}`}
+                      onChange={(v) => handleUpdate('summer_dragonfly_count', v)}
+                    />
+                  </Card>
+
+                  <Card
+                    title="🦗 Cigales"
+                    open={isSectionOpen('su_cicadas')}
+                    onToggle={() => toggleSection('su_cicadas')}
+                    switchChecked={settings.summer_cicadas_on}
+                    onSwitchChange={(v) => handleUpdate('summer_cicadas_on', v)}
+                  >
+                    <ToggleRow
+                      label="Activer les ondes de chant des cigales"
+                      checked={settings.summer_cicadas_on}
+                      onChange={(v) => handleUpdate('summer_cicadas_on', v)}
+                    />
+                  </Card>
+
+                  <Card
+                    title="✨ Actions en direct"
+                    open={isSectionOpen('su_actions')}
+                    onToggle={() => toggleSection('su_actions')}
+                  >
+                    <ActionButton
+                      label="🐬 Saut de dauphins"
+                      color="#2E7D32"
+                      onClick={() => {
+                        onTrigger('call_summer_dolphins');
+                        showToast('Les dauphins sautent dans les vagues !');
+                      }}
+                    />
+                    <ActionButton
+                      label="🏐 Lancer le ballon de plage"
+                      color="#37474F"
+                      onClick={() => {
+                        onTrigger('call_summer_ball');
+                        showToast('Ballon en jeu !');
+                      }}
+                    />
+                    <ActionButton
+                      label="🎆 Feu d'artifice d'été"
+                      color="#C62828"
+                      onClick={() => {
+                        onTrigger('call_summer_fireworks');
+                        showToast("Feu d'artifice lancé !");
+                      }}
+                    />
+                    <ActionButton
+                      label="🌠 Pluie de Perséides"
+                      color="#2E7D32"
+                      onClick={() => {
+                        onTrigger('call_summer_meteors');
+                        showToast("Pluie d'étoiles filantes !");
+                      }}
+                    />
+                  </Card>
+                </>
+              )}
+
+              {/* Sub-tab: EFFETS & ÉCRAN */}
+              {seasonSubTab === 'effets' && (
+                <>
+                  <Card
+                    title="✨ Lucioles, Perséides & feux d'été"
+                    open={isSectionOpen('su_night')}
+                    onToggle={() => toggleSection('su_night')}
+                    switchChecked={
+                      settings.summer_fireflies_on ||
+                      settings.summer_meteors_on ||
+                      settings.summer_fireworks_on
+                    }
+                    onSwitchChange={(v) =>
+                      handleUpdateMany({
+                        summer_fireflies_on: v,
+                        summer_meteors_on: v,
+                        summer_fireworks_on: v,
+                      })
+                    }
+                  >
+                    <ToggleRow
+                      label="Lucioles dorées (soir & nuit)"
+                      checked={settings.summer_fireflies_on}
+                      onChange={(v) => handleUpdate('summer_fireflies_on', v)}
+                    />
+                    <SliderRow
+                      label="Densité des lucioles"
+                      value={settings.summer_firefly_density}
+                      max={100}
+                      onChange={(v) => handleUpdate('summer_firefly_density', v)}
+                    />
+                    <ToggleRow
+                      label="Étoiles filantes (Perséides)"
+                      checked={settings.summer_meteors_on}
+                      onChange={(v) => handleUpdate('summer_meteors_on', v)}
+                    />
+                    <ChoiceGrid
+                      options={['Calme', 'Normal', 'Perséides']}
+                      value={settings.summer_meteor_freq}
+                      cols={3}
+                      onChange={(v) => handleUpdate('summer_meteor_freq', v)}
+                    />
+                    <ToggleRow
+                      label="Feux d'artifice automatiques"
+                      checked={settings.summer_fireworks_on}
+                      onChange={(v) => handleUpdate('summer_fireworks_on', v)}
+                    />
+                  </Card>
+
+                  <Card
+                    title="🏮 Lanternes, reflets & coquillages"
+                    open={isSectionOpen('su_props')}
+                    onToggle={() => toggleSection('su_props')}
+                    switchChecked={
+                      settings.summer_sparkles_on ||
+                      settings.summer_lanterns_on ||
+                      settings.summer_shells_on
+                    }
+                    onSwitchChange={(v) =>
+                      handleUpdateMany({
+                        summer_sparkles_on: v,
+                        summer_lanterns_on: v,
+                        summer_shells_on: v,
+                      })
+                    }
+                  >
+                    <ToggleRow
+                      label="Scintillements sur l'eau"
+                      checked={settings.summer_sparkles_on}
+                      onChange={(v) => handleUpdate('summer_sparkles_on', v)}
+                    />
+                    <ToggleRow
+                      label="Lanternes célestes (soir & nuit)"
+                      checked={settings.summer_lanterns_on}
+                      onChange={(v) => handleUpdate('summer_lanterns_on', v)}
+                    />
+                    <ToggleRow
+                      label="Coquillages & étoiles de mer (tactiles)"
+                      checked={settings.summer_shells_on}
+                      onChange={(v) => handleUpdate('summer_shells_on', v)}
+                    />
+                  </Card>
+
+                  <Card
+                    title="🌴 Cadre tropical, inclinaison & batterie"
+                    open={isSectionOpen('su_frame')}
+                    onToggle={() => toggleSection('su_frame')}
+                    switchChecked={settings.summer_frame_on || settings.tilt_snow}
+                    onSwitchChange={(v) =>
+                      handleUpdateMany({ summer_frame_on: v, tilt_snow: v })
+                    }
+                  >
+                    <ToggleRow
+                      label="Décor en haut de l'écran"
+                      checked={settings.summer_frame_on}
+                      onChange={(v) => handleUpdate('summer_frame_on', v)}
+                    />
+                    <ChoiceGrid
+                      options={SUMMER_FRAME_STYLE_OPTIONS}
+                      value={settings.summer_frame_style}
+                      cols={3}
+                      onChange={(v) => handleUpdate('summer_frame_style', v)}
+                    />
+                    <ToggleRow
+                      label="Brise & décor suivent l'inclinaison"
+                      checked={settings.tilt_snow}
+                      onChange={(v) => handleUpdate('tilt_snow', v)}
+                    />
+                    <SliderRow
+                      label="Sensibilité à l'inclinaison"
+                      value={settings.tilt_sens}
+                      max={100}
+                      onChange={(v) => handleUpdate('tilt_sens', v)}
+                    />
+                    <SliderRow
+                      label="Simuler l'inclinaison (bureau)"
+                      value={settings.sim_tilt}
+                      min={-100}
+                      max={100}
+                      format={(v) => (v === 0 ? 'plat (0 %)' : `${v > 0 ? '+' : ''}${v} %`)}
+                      onChange={(v) => handleUpdate('sim_tilt', v)}
+                    />
+                    {settings.sim_tilt !== 0 && (
+                      <ActionButton
+                        label="Remettre à plat"
+                        color="#37474F"
+                        onClick={() => handleUpdate('sim_tilt', 0)}
+                      />
+                    )}
+                    <div className="my-2 h-px bg-white/10" />
+                    <p className="mb-1 text-[13px] font-semibold text-[#EBF4F0]">
+                      Économie de batterie
+                    </p>
+                    <ChoiceGrid
+                      options={['Auto', 'Toujours actif', 'Désactivé']}
+                      value={settings.battery_saver_mode}
+                      cols={3}
+                      onChange={(v) => handleUpdate('battery_saver_mode', v)}
+                    />
+                  </Card>
+                </>
+              )}
+            </div>
+          )}
+
+          {!isWinterView && selectedSeason === 'automne' && (
+            <div className="space-y-1">
+              {/* Sub-tab: AMBIANCE */}
+              {seasonSubTab === 'ambiance' && (
+                <>
+                  <Card
+                    title="🍁 Décor & ciel d'automne"
+                    open={isSectionOpen('au_decor')}
+                    onToggle={() => toggleSection('au_decor')}
+                  >
+                    <Note>
+                      Choisis un décor automnal : la lumière dorée, la brume, la lune et les
+                      fenêtres illuminées suivent automatiquement l&apos;heure réelle ou simulée.
+                    </Note>
+                    <ChoiceGrid
+                      options={AUTUMN_SCENE_OPTIONS}
+                      value={settings.autumn_scene}
+                      cols={3}
+                      onChange={(v) => handleUpdate('autumn_scene', v)}
+                    />
+                    <ToggleRow
+                      label="Le ciel suit l'heure réelle"
+                      checked={settings.cycle_on}
+                      onChange={(v) => handleUpdate('cycle_on', v)}
+                    />
+                    <SliderRow
+                      label="Heure simulée (pour tester)"
+                      value={settings.sim_hour}
+                      max={24}
+                      format={(v) => (v === 0 ? 'heure réelle' : `${v - 1} h`)}
+                      onChange={(v) => handleUpdate('sim_hour', v)}
+                    />
+                    <ToggleRow
+                      label="Rayons dorés de fin d'après-midi"
+                      checked={settings.autumn_sunbeams_on}
+                      onChange={(v) => handleUpdate('autumn_sunbeams_on', v)}
+                    />
+                    <ToggleRow
+                      label="Nuages d'automne"
+                      checked={settings.autumn_clouds_on}
+                      onChange={(v) => handleUpdate('autumn_clouds_on', v)}
+                    />
+                    <ToggleRow
+                      label="Brume matinale & nappes de brouillard"
+                      checked={settings.autumn_mist_on}
+                      onChange={(v) => handleUpdate('autumn_mist_on', v)}
+                    />
+                    <ToggleRow
+                      label="🌙 Mode nuit (yeux du hibou allumés)"
+                      checked={settings.autumn_night_on}
+                      onChange={(v) => handleUpdate('autumn_night_on', v)}
+                    />
+                    <ToggleRow
+                      label="🕒 Cycle jour/nuit à heure réelle"
+                      checked={settings.autumn_realtime_on}
+                      onChange={(v) => handleUpdate('autumn_realtime_on', v)}
+                    />
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={handlePhotoUpload}
+                    />
+                    <ActionButton
+                      label="Choisir une photo de fond"
+                      color="#2E7D32"
+                      onClick={() => fileInputRef.current?.click()}
+                    />
+                    <ActionButton
+                      label="Retirer la photo (revenir au décor)"
+                      color="#37474F"
+                      onClick={() => {
+                        handleUpdateMany({ hasbg: false, bgDataUrl: null });
+                        showToast('Photo retirée');
+                      }}
+                    />
+                    <SliderRow
+                      label="Assombrir la photo"
+                      value={settings.dim}
+                      max={80}
+                      onChange={(v) => handleUpdate('dim', v)}
+                    />
+                  </Card>
+
+                  <Card
+                    title="🌧️ Pluie, vent & Halloween"
+                    open={isSectionOpen('au_weather')}
+                    onToggle={() => toggleSection('au_weather')}
+                    switchChecked={settings.autumn_rain_on || settings.autumn_halloween_on}
+                    onSwitchChange={(v) =>
+                      handleUpdateMany({ autumn_rain_on: v, autumn_halloween_on: v })
+                    }
+                  >
+                    <ToggleRow
+                      label="Pluie fine d'automne & flaques"
+                      checked={settings.autumn_rain_on}
+                      onChange={(v) => handleUpdate('autumn_rain_on', v)}
+                    />
+                    <SliderRow
+                      label="Intensité de la pluie"
+                      value={settings.autumn_rain_intensity}
+                      max={100}
+                      onChange={(v) => handleUpdate('autumn_rain_intensity', v)}
+                    />
+                    <SliderRow
+                      label="Force du vent d'automne"
+                      value={settings.autumn_wind}
+                      max={100}
+                      onChange={(v) => handleUpdate('autumn_wind', v)}
+                    />
+                    <ToggleRow
+                      label="🎃 Mode Halloween (lune & citrouilles)"
+                      checked={settings.autumn_halloween_on}
+                      onChange={(v) => handleUpdate('autumn_halloween_on', v)}
+                    />
+                  </Card>
+                </>
+              )}
+
+              {/* Sub-tab: PERSONNAGES & FAUNE */}
+              {seasonSubTab === 'personnages' && (
+                <>
+                  <Card
+                    title="🐿️ Écureuils"
+                    open={isSectionOpen('au_squirrels')}
+                    onToggle={() => toggleSection('au_squirrels')}
+                    switchChecked={settings.autumn_squirrels_on}
+                    onSwitchChange={(v) => handleUpdate('autumn_squirrels_on', v)}
+                  >
+                    <ToggleRow
+                      label="Activer les écureuils"
+                      checked={settings.autumn_squirrels_on}
+                      onChange={(v) => handleUpdate('autumn_squirrels_on', v)}
+                    />
+                    <SliderRow
+                      label="Nombre d'écureuils"
+                      value={settings.autumn_squirrel_count}
+                      min={1}
+                      max={4}
+                      format={(v) => `${v}`}
+                      onChange={(v) => handleUpdate('autumn_squirrel_count', v)}
+                    />
+                  </Card>
+
+                  <Card
+                    title="🦔 Hérissons"
+                    open={isSectionOpen('au_hedgehogs')}
+                    onToggle={() => toggleSection('au_hedgehogs')}
+                    switchChecked={settings.autumn_hedgehogs_on}
+                    onSwitchChange={(v) => handleUpdate('autumn_hedgehogs_on', v)}
+                  >
+                    <ToggleRow
+                      label="Activer les hérissons (attrapables)"
+                      checked={settings.autumn_hedgehogs_on}
+                      onChange={(v) => handleUpdate('autumn_hedgehogs_on', v)}
+                    />
+                    <SliderRow
+                      label="Nombre de hérissons"
+                      value={settings.autumn_hedgehog_count}
+                      min={1}
+                      max={3}
+                      format={(v) => `${v}`}
+                      onChange={(v) => handleUpdate('autumn_hedgehog_count', v)}
+                    />
+                  </Card>
+
+                  <Card
+                    title="🚶 Promeneurs"
+                    open={isSectionOpen('au_walkers')}
+                    onToggle={() => toggleSection('au_walkers')}
+                    switchChecked={settings.autumn_walkers_on}
+                    onSwitchChange={(v) => handleUpdate('autumn_walkers_on', v)}
+                  >
+                    <ToggleRow
+                      label="Activer les promeneurs"
+                      checked={settings.autumn_walkers_on}
+                      onChange={(v) => handleUpdate('autumn_walkers_on', v)}
+                    />
+                    <SliderRow
+                      label="Nombre de promeneurs"
+                      value={settings.autumn_walker_count}
+                      min={1}
+                      max={3}
+                      format={(v) => `${v}`}
+                      onChange={(v) => handleUpdate('autumn_walker_count', v)}
+                    />
+                    <ChoiceGrid
+                      options={AUTUMN_WALKER_MODE_OPTIONS}
+                      value={settings.autumn_walker_mode}
+                      cols={3}
+                      onChange={(v) => handleUpdate('autumn_walker_mode', v)}
+                    />
+                  </Card>
+
+                  <Card
+                    title="🦊 Renard roux"
+                    open={isSectionOpen('au_fox')}
+                    onToggle={() => toggleSection('au_fox')}
+                    switchChecked={settings.autumn_foxes_on}
+                    onSwitchChange={(v) => handleUpdate('autumn_foxes_on', v)}
+                  >
+                    <ToggleRow
+                      label="Activer le renard roux"
+                      checked={settings.autumn_foxes_on}
+                      onChange={(v) => handleUpdate('autumn_foxes_on', v)}
+                    />
+                  </Card>
+
+                  <Card
+                    title="🦉 Hibou perché"
+                    open={isSectionOpen('au_owl')}
+                    onToggle={() => toggleSection('au_owl')}
+                    switchChecked={settings.autumn_owls_on}
+                    onSwitchChange={(v) => handleUpdate('autumn_owls_on', v)}
+                  >
+                    <ToggleRow
+                      label="Activer le hibou"
+                      checked={settings.autumn_owls_on}
+                      onChange={(v) => handleUpdate('autumn_owls_on', v)}
+                    />
+                  </Card>
+
+                  <Card
+                    title="🪿 Oies migratrices"
+                    open={isSectionOpen('au_birds')}
+                    onToggle={() => toggleSection('au_birds')}
+                    switchChecked={settings.autumn_birds_on}
+                    onSwitchChange={(v) => handleUpdate('autumn_birds_on', v)}
+                  >
+                    <ToggleRow
+                      label="Activer les oies en V"
+                      checked={settings.autumn_birds_on}
+                      onChange={(v) => handleUpdate('autumn_birds_on', v)}
+                    />
+                    <ChoiceGrid
+                      options={['Calme', 'Normal', 'Animé']}
+                      value={settings.autumn_bird_freq}
+                      cols={3}
+                      onChange={(v) => handleUpdate('autumn_bird_freq', v)}
+                    />
+                  </Card>
+
+                  <Card
+                    title="🦇 Chauves-souris"
+                    open={isSectionOpen('au_bats')}
+                    onToggle={() => toggleSection('au_bats')}
+                    switchChecked={settings.autumn_bats_on}
+                    onSwitchChange={(v) => handleUpdate('autumn_bats_on', v)}
+                  >
+                    <ToggleRow
+                      label="Activer les chauves-souris"
+                      checked={settings.autumn_bats_on}
+                      onChange={(v) => handleUpdate('autumn_bats_on', v)}
+                    />
+                  </Card>
+
+                  <Card
+                    title="🧟 Zombies détaillés"
+                    open={isSectionOpen('au_zombies')}
+                    onToggle={() => toggleSection('au_zombies')}
+                    switchChecked={settings.autumn_zombies_on}
+                    onSwitchChange={(v) => handleUpdate('autumn_zombies_on', v)}
+                  >
+                    <ToggleRow
+                      label="Activer les zombies (chassent & effraient)"
+                      checked={settings.autumn_zombies_on}
+                      onChange={(v) => handleUpdate('autumn_zombies_on', v)}
+                    />
+                    <SliderRow
+                      label="Nombre de zombies"
+                      value={settings.autumn_zombie_count}
+                      min={1}
+                      max={4}
+                      format={(v) => `${v}`}
+                      onChange={(v) => handleUpdate('autumn_zombie_count', v)}
+                    />
+                  </Card>
+
+                  <Card
+                    title="🚜 Ramasseuse de feuilles"
+                    open={isSectionOpen('au_sweeper')}
+                    onToggle={() => toggleSection('au_sweeper')}
+                    switchChecked={settings.autumn_sweeper_on}
+                    onSwitchChange={(v) => handleUpdate('autumn_sweeper_on', v)}
+                  >
+                    <ToggleRow
+                      label="Activer la ramasseuse de feuilles"
+                      checked={settings.autumn_sweeper_on}
+                      onChange={(v) => handleUpdate('autumn_sweeper_on', v)}
+                    />
+                    <SliderRow
+                      label="Vitesse de la machine"
+                      value={settings.autumn_sweeper_speed}
+                      min={5}
+                      max={100}
+                      onChange={(v) => handleUpdate('autumn_sweeper_speed', v)}
+                    />
+                  </Card>
+
+                  <Card
+                    title="✨ Actions en direct"
+                    open={isSectionOpen('au_actions')}
+                    onToggle={() => toggleSection('au_actions')}
+                  >
+                    <ActionButton
+                      label="🚜 Passer la ramasseuse"
+                      color="#C62828"
+                      onClick={() => {
+                        onTrigger('call_autumn_sweeper');
+                        showToast('La ramasseuse démarre !');
+                      }}
+                    />
+                    <ActionButton
+                      label="🍁 Rafale de feuilles"
+                      color="#C62828"
+                      onClick={() => {
+                        onTrigger('call_autumn_gust');
+                        showToast('Rafale de feuilles déclenchée !');
+                      }}
+                    />
+                    <ActionButton
+                      label="🪿 Envol d'oies migratrices"
+                      color="#2E7D32"
+                      onClick={() => {
+                        onTrigger('call_autumn_geese');
+                        showToast('Volée d’oies en migration !');
+                      }}
+                    />
+                    <ActionButton
+                      label="🦊 Trot du renard"
+                      color="#37474F"
+                      onClick={() => {
+                        onTrigger('call_autumn_fox');
+                        showToast('Le renard accélère le pas !');
+                      }}
+                    />
+                    <ActionButton
+                      label="🎃 Frisson d'Halloween"
+                      color="#C62828"
+                      onClick={() => {
+                        onTrigger('call_autumn_halloween');
+                        showToast('Frisson d’Halloween !');
+                      }}
+                    />
+                  </Card>
+                </>
+              )}
+
+              {/* Sub-tab: EFFETS & ÉCRAN */}
+              {seasonSubTab === 'effets' && (
+                <>
+                  <Card
+                    title="🍂 Feuilles tourbillonnantes & tapis"
+                    open={isSectionOpen('au_leaves')}
+                    onToggle={() => toggleSection('au_leaves')}
+                    switchChecked={settings.autumn_leaves_on}
+                    onSwitchChange={(v) => handleUpdate('autumn_leaves_on', v)}
+                  >
+                    <ToggleRow
+                      label="Chute de feuilles d'automne"
+                      checked={settings.autumn_leaves_on}
+                      onChange={(v) => handleUpdate('autumn_leaves_on', v)}
+                    />
+                    <ChoiceGrid
+                      options={AUTUMN_LEAF_STYLE_OPTIONS}
+                      value={settings.autumn_leaf_style}
+                      cols={3}
+                      onChange={(v) => handleUpdate('autumn_leaf_style', v)}
+                    />
+                    <SliderRow
+                      label="Densité des feuilles"
+                      value={settings.autumn_leaf_density}
+                      max={100}
+                      onChange={(v) => handleUpdate('autumn_leaf_density', v)}
+                    />
+                    <SliderRow
+                      label="Taille des feuilles"
+                      value={settings.autumn_leaf_size}
+                      min={20}
+                      max={100}
+                      onChange={(v) => handleUpdate('autumn_leaf_size', v)}
+                    />
+                    <ToggleRow
+                      label="Tapis de feuilles au sol (balayer au doigt)"
+                      checked={settings.autumn_leaf_accum}
+                      onChange={(v) => handleUpdate('autumn_leaf_accum', v)}
+                    />
+                  </Card>
+
+                  <Card
+                    title="💧 Pluie sur la vitre, champignons & braises"
+                    open={isSectionOpen('au_props')}
+                    onToggle={() => toggleSection('au_props')}
+                    switchChecked={
+                      settings.autumn_glass_drops_on ||
+                      settings.autumn_mushrooms_on ||
+                      settings.autumn_embers_on
+                    }
+                    onSwitchChange={(v) =>
+                      handleUpdateMany({
+                        autumn_glass_drops_on: v,
+                        autumn_mushrooms_on: v,
+                        autumn_embers_on: v,
+                      })
+                    }
+                  >
+                    <ToggleRow
+                      label="Gouttes ruisselantes sur l'écran"
+                      checked={settings.autumn_glass_drops_on}
+                      onChange={(v) => handleUpdate('autumn_glass_drops_on', v)}
+                    />
+                    <ToggleRow
+                      label="Champignons & glands (tape pour faire pousser)"
+                      checked={settings.autumn_mushrooms_on}
+                      onChange={(v) => handleUpdate('autumn_mushrooms_on', v)}
+                    />
+                    <ToggleRow
+                      label="Braises dorées flottantes"
+                      checked={settings.autumn_embers_on}
+                      onChange={(v) => handleUpdate('autumn_embers_on', v)}
+                    />
+                  </Card>
+
+                  <Card
+                    title="🍁 Cadre d'automne, inclinaison & batterie"
+                    open={isSectionOpen('au_frame')}
+                    onToggle={() => toggleSection('au_frame')}
+                    switchChecked={settings.autumn_frame_on}
+                    onSwitchChange={(v) => handleUpdate('autumn_frame_on', v)}
+                  >
+                    <ToggleRow
+                      label="Branches / guirlande en haut d'écran"
+                      checked={settings.autumn_frame_on}
+                      onChange={(v) => handleUpdate('autumn_frame_on', v)}
+                    />
+                    <ChoiceGrid
+                      options={AUTUMN_FRAME_STYLE_OPTIONS}
+                      value={settings.autumn_frame_style}
+                      cols={3}
+                      onChange={(v) => handleUpdate('autumn_frame_style', v)}
+                    />
+                    <div className="my-2 h-px bg-white/10" />
+                    <ToggleRow
+                      label="Inclinaison du téléphone (feuilles & branches)"
+                      checked={settings.tilt_snow}
+                      onChange={(v) => handleUpdate('tilt_snow', v)}
+                    />
+                    <SliderRow
+                      label="Sensibilité d'inclinaison"
+                      value={settings.tilt_sens}
+                      max={100}
+                      onChange={(v) => handleUpdate('tilt_sens', v)}
+                    />
+                    <SliderRow
+                      label="Tester l'inclinaison (aperçu)"
+                      value={settings.sim_tilt}
+                      min={-100}
+                      max={100}
+                      format={(v) => (v === 0 ? 'à plat' : `${v > 0 ? '+' : ''}${v}%`)}
+                      onChange={(v) => handleUpdate('sim_tilt', v)}
+                    />
+                    {settings.sim_tilt !== 0 && (
+                      <ActionButton
+                        label="Remettre à plat"
+                        color="#37474F"
+                        onClick={() => handleUpdate('sim_tilt', 0)}
+                      />
+                    )}
+                    <div className="my-2 h-px bg-white/10" />
+                    <p className="mb-1 text-[13px] font-semibold text-[#EBF4F0]">
+                      Économie de batterie
+                    </p>
+                    <ChoiceGrid
+                      options={['Auto', 'Toujours actif', 'Désactivé']}
+                      value={settings.battery_saver_mode}
+                      cols={3}
+                      onChange={(v) => handleUpdate('battery_saver_mode', v)}
+                    />
+                  </Card>
+                </>
+              )}
+            </div>
+          )}
+
+          {!isWinterView && selectedSeason !== 'printemps' && selectedSeason !== 'ete' && selectedSeason !== 'automne' && (
             <div className="space-y-3">
               <div
                 className="rounded-[20px] p-4 shadow-lg"
